@@ -30,6 +30,8 @@ import com.skyplus.billdesk.data.local.entity.TableLeaseEntity
 abstract class KitchenPosDatabase : RoomDatabase() {
     abstract fun dao(): KitchenPosDao
 
+    fun closeForMaintenance() = closeInstanceForMaintenance()
+
     companion object {
         @Volatile private var INSTANCE: KitchenPosDatabase? = null
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -44,8 +46,7 @@ abstract class KitchenPosDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS bill_payments (id TEXT NOT NULL, billId TEXT NOT NULL, mode TEXT NOT NULL, amountPaise INTEGER NOT NULL, paidAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(billId) REFERENCES bills(id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_bill_payments_billId ON bill_payments(billId)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_bill_payments_paidAtEpochMillis ON bill_payments(paidAtEpochMillis)")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS event_log_no_update BEFORE UPDATE ON event_log BEGIN SELECT RAISE(ABORT, 'event_log is append-only'); END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS event_log_no_delete BEFORE DELETE ON event_log BEGIN SELECT RAISE(ABORT, 'event_log is append-only'); END")
+                createEventLogGuards(db)
             }
         }
 
@@ -54,10 +55,7 @@ abstract class KitchenPosDatabase : RoomDatabase() {
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        createEventLogGuards(db)
-                    }
+                    override fun onCreate(db: SupportSQLiteDatabase) { super.onCreate(db); createEventLogGuards(db) }
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         db.execSQL("PRAGMA foreign_keys = ON")
@@ -65,6 +63,12 @@ abstract class KitchenPosDatabase : RoomDatabase() {
                     }
                 })
                 .build().also { INSTANCE = it }
+        }
+
+        @Synchronized
+        fun closeInstanceForMaintenance() {
+            INSTANCE?.close()
+            INSTANCE = null
         }
 
         private fun createEventLogGuards(db: SupportSQLiteDatabase) {
