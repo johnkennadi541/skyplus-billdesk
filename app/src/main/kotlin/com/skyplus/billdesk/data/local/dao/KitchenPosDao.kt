@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.skyplus.billdesk.data.local.entity.DeviceSequenceEntity
 import com.skyplus.billdesk.data.local.entity.EventLogEntity
 import com.skyplus.billdesk.data.local.entity.KitchenStationEntity
@@ -31,14 +32,47 @@ abstract class KitchenPosDao {
     @Query("SELECT nextSequence FROM device_sequences WHERE deviceId = :deviceId")
     protected abstract suspend fun readSequence(deviceId: String): Long
 
-    /** Call inside the same transaction that inserts the event. */
+    /** Allocate and append together inside an enclosing Room transaction. */
     @Transaction
-    open suspend fun allocateNextSequence(deviceId: String): Long {
+    open suspend fun appendNextEvent(
+        deviceId: String,
+        eventId: String,
+        eventType: String,
+        aggregateType: String,
+        aggregateId: String,
+        occurredAtEpochMillis: Long,
+        payloadJson: String,
+        priority: Int = 0
+    ): EventLogEntity {
         require(deviceId.isNotBlank())
+        require(eventId.isNotBlank())
         insertSequenceIfMissing(DeviceSequenceEntity(deviceId = deviceId))
         incrementSequence(deviceId)
-        return readSequence(deviceId)
+        val sequence = readSequence(deviceId)
+        return EventLogEntity(
+            deviceId = deviceId,
+            sequence = sequence,
+            eventId = eventId,
+            eventType = eventType,
+            aggregateType = aggregateType,
+            aggregateId = aggregateId,
+            occurredAtEpochMillis = occurredAtEpochMillis,
+            payloadJson = payloadJson,
+            priority = priority
+        ).also { appendEvent(it) }
     }
+
+    @Upsert
+    abstract suspend fun upsertStations(stations: List<KitchenStationEntity>)
+
+    @Upsert
+    abstract suspend fun upsertCategories(categories: List<MenuCategoryEntity>)
+
+    @Upsert
+    abstract suspend fun upsertMenuItems(items: List<MenuItemEntity>)
+
+    @Upsert
+    abstract suspend fun upsertTranslations(translations: List<MenuItemTranslationEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertStation(station: KitchenStationEntity)
@@ -52,14 +86,20 @@ abstract class KitchenPosDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertTranslation(translation: MenuItemTranslationEntity)
 
-    @Query("SELECT * FROM kitchen_stations WHERE isActive = 1 ORDER BY displayName")
-    abstract suspend fun activeStations(): List<KitchenStationEntity>
+    @Query("SELECT * FROM kitchen_stations WHERE isActive = 1 ORDER BY sortOrder ASC")
+    abstract suspend fun getActiveStations(): List<KitchenStationEntity>
 
     @Query("SELECT * FROM menu_categories WHERE isActive = 1 ORDER BY sortOrder, name")
     abstract suspend fun activeCategories(): List<MenuCategoryEntity>
 
     @Query("SELECT * FROM menu_items WHERE isActive = 1 AND categoryId = :categoryId ORDER BY name")
     abstract suspend fun activeMenuItems(categoryId: String): List<MenuItemEntity>
+
+    @Query("SELECT * FROM menu_items WHERE id IN (:itemIds)")
+    abstract suspend fun getMenuItemsByIds(itemIds: List<String>): List<MenuItemEntity>
+
+    @Query("SELECT * FROM menu_item_translations WHERE menuItemId IN (:itemIds)")
+    abstract suspend fun getTranslationsForItems(itemIds: List<String>): List<MenuItemTranslationEntity>
 
     @Query("SELECT translatedName FROM menu_item_translations WHERE menuItemId = :menuItemId AND languageTag = :languageTag LIMIT 1")
     abstract suspend fun translatedName(menuItemId: String, languageTag: String): String?

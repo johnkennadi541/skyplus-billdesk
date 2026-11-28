@@ -11,6 +11,8 @@ data class KitchenStationEntity(
     val code: String,
     val displayName: String,
     val printerId: String? = null,
+    val languageTag: String = "en",
+    val sortOrder: Int = 0,
     val averagePrepSeconds: Int = 600,
     val activeStaffCount: Int = 1,
     val isActive: Boolean = true
