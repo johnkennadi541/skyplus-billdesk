@@ -38,6 +38,24 @@ abstract class KitchenPosDao {
             aggregateId, occurredAtEpochMillis, payloadJson, priority).also { appendEvent(it) }
     }
 
+    /** Remote events are inserted at their original (deviceId, sequence); never updated or deleted. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun insertRemoteEvent(event: EventLogEntity): Long
+    @Query("INSERT OR IGNORE INTO device_sequences(deviceId, nextSequence) VALUES(:deviceId, :sequence)") protected abstract suspend fun ensureRemoteSequence(deviceId: String, sequence: Long)
+    @Query("UPDATE device_sequences SET nextSequence = CASE WHEN nextSequence < :sequence THEN :sequence ELSE nextSequence END WHERE deviceId = :deviceId") protected abstract suspend fun advanceRemoteSequence(deviceId: String, sequence: Long)
+    @Transaction
+    open suspend fun appendRemoteEvent(event: EventLogEntity): Boolean {
+        require(event.deviceId.isNotBlank() && event.sequence > 0 && event.eventId.isNotBlank())
+        val inserted = insertRemoteEvent(event) != -1L
+        ensureRemoteSequence(event.deviceId, event.sequence)
+        advanceRemoteSequence(event.deviceId, event.sequence)
+        return inserted
+    }
+
+    @Query("SELECT * FROM event_log ORDER BY deviceId, sequence LIMIT :limit") abstract suspend fun allEvents(limit: Int): List<EventLogEntity>
+    @Query("SELECT * FROM event_log WHERE deviceId = :deviceId ORDER BY sequence") abstract suspend fun eventsForDevice(deviceId: String): List<EventLogEntity>
+    @Query("SELECT * FROM event_log WHERE deviceId = :deviceId ORDER BY sequence LIMIT :limit") abstract suspend fun eventsForDevice(deviceId: String, limit: Int): List<EventLogEntity>
+    @Query("SELECT * FROM event_log WHERE aggregateId = :aggregateId ORDER BY priority DESC, occurredAtEpochMillis, deviceId, sequence") abstract suspend fun eventsForAggregate(aggregateId: String): List<EventLogEntity>
+
     @Upsert abstract suspend fun upsertStations(stations: List<KitchenStationEntity>)
     @Upsert abstract suspend fun upsertCategories(categories: List<MenuCategoryEntity>)
     @Upsert abstract suspend fun upsertMenuItems(items: List<MenuItemEntity>)
@@ -73,6 +91,8 @@ abstract class KitchenPosDao {
     @Query("UPDATE order_lines SET status = 'CANCELLED' WHERE id = :lineId AND status = 'ACTIVE'") abstract suspend fun markOrderLineCancelled(lineId: String)
     @Query("SELECT * FROM kot_tickets WHERE orderId = :orderId ORDER BY createdAtEpochMillis") abstract suspend fun kotTickets(orderId: String): List<KotTicketEntity>
 
+    @Upsert abstract suspend fun upsertTableLease(lease: TableLeaseEntity)
+    @Query("SELECT * FROM table_leases") abstract suspend fun allTableLeases(): List<TableLeaseEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun replaceTableLease(lease: TableLeaseEntity)
     @Query("SELECT * FROM table_leases WHERE tableNumber = :tableNumber AND expiresAtEpochMillis > :nowEpochMillis LIMIT 1") abstract suspend fun activeTableLease(tableNumber: String, nowEpochMillis: Long): TableLeaseEntity?
     @Query("DELETE FROM table_leases WHERE expiresAtEpochMillis <= :nowEpochMillis") abstract suspend fun purgeExpiredLeases(nowEpochMillis: Long)
@@ -88,8 +108,6 @@ abstract class KitchenPosDao {
     @Query("SELECT * FROM bills WHERE createdAtEpochMillis >= :startMillis AND createdAtEpochMillis < :endMillis AND status != 'VOID'") abstract suspend fun billsInRange(startMillis: Long, endMillis: Long): List<BillEntity>
     @Query("SELECT bi.nameSnapshot AS itemName, SUM(bi.quantity) AS quantity, SUM(bi.lineTotalPaise) AS amountPaise FROM bill_items bi INNER JOIN bills b ON b.id = bi.billId WHERE b.createdAtEpochMillis >= :startMillis AND b.createdAtEpochMillis < :endMillis AND b.status != 'VOID' GROUP BY bi.menuItemId, bi.nameSnapshot ORDER BY amountPaise DESC") abstract suspend fun itemSales(startMillis: Long, endMillis: Long): List<ItemSalesRow>
     @Query("SELECT * FROM event_log WHERE eventType IN ('ORDER_CANCELLED', 'ITEM_CANCELLED') ORDER BY occurredAtEpochMillis DESC") abstract suspend fun cancellationEvents(): List<EventLogEntity>
-    @Query("SELECT * FROM event_log WHERE deviceId = :deviceId ORDER BY sequence LIMIT :limit") abstract suspend fun eventsForDevice(deviceId: String, limit: Int): List<EventLogEntity>
-    @Query("SELECT * FROM event_log WHERE aggregateId = :aggregateId ORDER BY priority DESC, occurredAtEpochMillis, deviceId, sequence") abstract suspend fun eventsForAggregate(aggregateId: String): List<EventLogEntity>
 }
 
 data class ItemSalesRow(val itemName: String, val quantity: Long, val amountPaise: Long)
