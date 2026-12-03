@@ -72,7 +72,7 @@ interface OrderDao {
   @Query("SELECT * FROM order_items WHERE orderId = :orderId ORDER BY id")
   suspend fun linesFor(orderId: Long): List<OrderItemEntity>
 
-  @Query("UPDATE orders SET closedAtEpochMillis = :closedAt WHERE id = :id")
+  @Query("UPDATE orders SET closedAtEpochMillis = :closedAt WHERE id = :orderId")
   suspend fun close(orderId: Long, closedAt: Long)
 
   @Query("SELECT * FROM orders WHERE closedAtEpochMillis IS NULL ORDER BY openedAtEpochMillis")
