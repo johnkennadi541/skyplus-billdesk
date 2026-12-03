@@ -1,0 +1,175 @@
+package com.skyplus.billdesk.ui.billing
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.skyplus.billdesk.data.CartLine
+import com.skyplus.billdesk.data.db.entity.MenuItemEntity
+import com.skyplus.billdesk.model.Money
+
+/**
+ * The cashier's till: pick a category, tap items, take the money.
+ *
+ * Every amount on this screen comes from the same [com.skyplus.billdesk.billing.BillingEngine]
+ * call that the repository uses when it saves, so the number the cashier reads out
+ * is the number that gets stored. The screen formats; it never calculates.
+ */
+@Composable
+fun BillingScreen(
+  viewModel: BillingViewModel,
+  onSignOut: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val state by viewModel.state.collectAsState()
+
+  Column(modifier = modifier.fillMaxSize().padding(12.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text("New bill", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+      OutlinedButton(onClick = onSignOut) { Text("Lock") }
+    }
+
+    Spacer(Modifier.height(8.dp))
+
+    LazyColumn(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      item {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          state.categories.forEach { category ->
+            FilterChip(
+              selected = state.selectedCategoryId == category.id,
+              onClick = { viewModel.selectCategory(category.id) },
+              label = { Text(category.name) },
+            )
+          }
+        }
+      }
+      items(state.visibleItems, key = { it.id }) { item ->
+        MenuRow(item = item, onAdd = { viewModel.addItem(item) })
+      }
+    }
+
+    Spacer(Modifier.height(8.dp))
+    CartPanel(
+      cart = state.cart,
+      state = state,
+      onDecrement = viewModel::decrement,
+      onSave = { viewModel.saveBill { } },
+      onClear = viewModel::clearCart,
+    )
+    state.message?.let { message ->
+      Spacer(Modifier.height(6.dp))
+      Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+    }
+  }
+}
+
+@Composable
+private fun MenuRow(item: MenuItemEntity, onAdd: () -> Unit) {
+  Card(
+    modifier = Modifier.fillMaxWidth().clickable { onAdd() },
+    shape = RoundedCornerShape(10.dp),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Column {
+        Text(item.name, style = MaterialTheme.typography.bodyLarge)
+        Text(
+          "Tax ${item.taxPercentHundredths / 100.0}%",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Text("Rs ${Money.format(item.pricePaise)}", style = MaterialTheme.typography.bodyLarge)
+    }
+  }
+}
+
+@Composable
+private fun CartPanel(
+  cart: List<CartLine>,
+  state: BillingUiState,
+  onDecrement: (Long) -> Unit,
+  onSave: () -> Unit,
+  onClear: () -> Unit,
+) {
+  Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+      if (cart.isEmpty()) {
+        Text("No items yet", style = MaterialTheme.typography.bodyMedium)
+      } else {
+        cart.forEach { line ->
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("${line.quantity} x ${line.name}", modifier = Modifier.weight(1f))
+            Text("Rs ${Money.format(line.lineTotalPaise)}")
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = { onDecrement(line.menuItemId) }) { Text("-") }
+          }
+        }
+        Spacer(Modifier.height(8.dp))
+        val totals = state.totals
+        if (totals != null) {
+          TotalRow("Subtotal", totals.subtotalPaise)
+          if (totals.discountPaise > 0) TotalRow("Discount", -totals.discountPaise)
+          if (totals.serviceChargePaise > 0) TotalRow("Service charge", totals.serviceChargePaise)
+          TotalRow("Tax", totals.taxPaise)
+          TotalRow("Total", totals.grandTotalPaise, bold = true)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Button(onClick = onSave, enabled = cart.isNotEmpty()) { Text("Save bill") }
+          OutlinedButton(onClick = onClear) { Text("Clear") }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun TotalRow(label: String, paise: Long, bold: Boolean = false) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(label, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+    Text(
+      "Rs ${Money.format(paise)}",
+      fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+    )
+  }
+}

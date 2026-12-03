@@ -16,8 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyplus.billdesk.auth.LandingProfile
+import com.skyplus.billdesk.data.db.AppDatabase
+import com.skyplus.billdesk.data.db.DatabasePassphraseProvider
+import com.skyplus.billdesk.ui.billing.BillingScreen
+import com.skyplus.billdesk.ui.billing.BillingViewModel
 import com.skyplus.billdesk.ui.login.LoginRoute
 import com.skyplus.billdesk.ui.theme.SkyPlusBillDeskTheme
 
@@ -52,9 +58,16 @@ private fun AppEntry() {
     var error by remember { mutableStateOf<String?>(null) }
 
     if (unlocked) {
-        Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("Admin session open. The billing screens are next.")
+        val context = LocalContext.current
+        val database = remember {
+            AppDatabase.build(context, DatabasePassphraseProvider(context).passphrase())
         }
+        val billingViewModel: BillingViewModel =
+            viewModel(factory = BillingViewModel.factory(database))
+        BillingScreen(
+            viewModel = billingViewModel,
+            onSignOut = { unlocked = false },
+        )
         return
     }
 
