@@ -114,6 +114,12 @@ interface BillDao {
   @Query("SELECT * FROM bills ORDER BY createdAtEpochMillis DESC")
   fun observeAll(): Flow<List<BillEntity>>
 
+  @Query("SELECT * FROM bills WHERE createdAtEpochMillis BETWEEN :fromMillis AND :toMillis ORDER BY createdAtEpochMillis DESC")
+  suspend fun billsBetween(fromMillis: Long, toMillis: Long): List<BillEntity>
+
+  @Query("SELECT * FROM bills WHERE createdAtEpochMillis BETWEEN :fromMillis AND :toMillis ORDER BY createdAtEpochMillis DESC")
+  fun observeBillsBetween(fromMillis: Long, toMillis: Long): Flow<List<BillEntity>>
+
   @Query("SELECT COUNT(*) FROM bills") suspend fun count(): Int
 
   /** The only mutation a saved bill may have. Idempotent: a second void changes nothing. */

@@ -29,6 +29,8 @@ import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.DatabasePassphraseProvider
 import com.skyplus.billdesk.ui.billing.BillingScreen
 import com.skyplus.billdesk.ui.billing.BillingViewModel
+import com.skyplus.billdesk.ui.history.BillHistoryScreen
+import com.skyplus.billdesk.ui.history.BillHistoryViewModel
 import com.skyplus.billdesk.ui.inventory.InventoryScreen
 import com.skyplus.billdesk.ui.inventory.InventoryViewModel
 import com.skyplus.billdesk.ui.login.LoginRoute
@@ -74,12 +76,15 @@ private fun AppEntry() {
             viewModel(factory = BillingViewModel.factory(database))
         val inventoryViewModel: InventoryViewModel =
             viewModel(factory = InventoryViewModel.factory(database))
+        val historyViewModel: BillHistoryViewModel =
+            viewModel(factory = BillHistoryViewModel.factory(database))
 
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (tab) {
                     0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
-                    else -> InventoryScreen(viewModel = inventoryViewModel)
+                    1 -> InventoryScreen(viewModel = inventoryViewModel)
+                    else -> BillHistoryScreen(viewModel = historyViewModel)
                 }
             }
             Row(
@@ -88,6 +93,7 @@ private fun AppEntry() {
             ) {
                 OutlinedButton(onClick = { tab = 0 }, enabled = tab != 0) { Text("Till") }
                 OutlinedButton(onClick = { tab = 1 }, enabled = tab != 1) { Text("Stock") }
+                OutlinedButton(onClick = { tab = 2 }, enabled = tab != 2) { Text("Bills") }
             }
         }
         return
