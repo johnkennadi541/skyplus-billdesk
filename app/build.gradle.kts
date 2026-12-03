@@ -30,6 +30,10 @@ android {
         jvmTarget = "17"
     }
 
+    ksp {
+        arg("room.schemaLocation", project.projectDir.resolve("schemas").absolutePath)
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

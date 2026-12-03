@@ -54,7 +54,7 @@ import net.sqlcipher.database.SupportFactory
     AuditLogEntity::class,
   ],
   version = AppDatabase.SCHEMA_VERSION,
-  exportSchema = false,
+  exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
   abstract fun userDao(): UserDao
