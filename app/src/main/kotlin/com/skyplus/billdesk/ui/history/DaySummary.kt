@@ -1,6 +1,7 @@
 package com.skyplus.billdesk.ui.history
 
 import com.skyplus.billdesk.data.db.entity.BillEntity
+import com.skyplus.billdesk.data.db.entity.PaymentEntity
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -29,17 +30,33 @@ data class DaySummary(
      * bill at 00:30 belongs to the next day, and a till that closes at 1 a.m. must
      * still see it in the day it traded.
      */
-    fun of(bills: List<BillEntity>, zone: ZoneId = ZoneId.systemDefault()): DaySummary {
+    fun of(
+      bills: List<BillEntity>,
+      paymentsByBill: Map<Long, List<PaymentEntity>> = emptyMap(),
+      zone: ZoneId = ZoneId.systemDefault(),
+    ): DaySummary {
       val live = bills.filter { it.voidedAtEpochMillis == null }
-      val cash = live.filter { it.paymentMode == "CASH" }
+      val liveIds = live.map { it.id }.toSet()
+
+      // A bill paid part cash and part UPI cannot be classified by its paymentMode
+      // string, so the split is read from the payment rows when they are available.
+      val rows = paymentsByBill.filterKeys { it in liveIds }.values.flatten()
+      val cashPaise =
+        if (rows.isNotEmpty()) {
+          rows.filter { it.mode == "CASH" }.sumOf { it.amountPaise }
+        } else {
+          live.filter { it.paymentMode == "CASH" }.sumOf { it.grandTotalPaise }
+        }
+      val gross = live.sumOf { it.grandTotalPaise }
+
       return DaySummary(
         billCount = live.size,
         voidedCount = bills.size - live.size,
-        grossPaise = live.sumOf { it.grandTotalPaise },
+        grossPaise = gross,
         discountPaise = live.sumOf { it.discountPaise },
         taxPaise = live.sumOf { it.taxPaise },
-        cashPaise = cash.sumOf { it.grandTotalPaise },
-        digitalPaise = live.sumOf { it.grandTotalPaise } - cash.sumOf { it.grandTotalPaise },
+        cashPaise = cashPaise,
+        digitalPaise = gross - cashPaise,
       )
     }
 

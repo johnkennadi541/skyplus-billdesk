@@ -8,10 +8,12 @@ import com.skyplus.billdesk.billing.BillingEngine
 import com.skyplus.billdesk.billing.Discount
 import com.skyplus.billdesk.data.BillRepository
 import com.skyplus.billdesk.data.CartLine
+import com.skyplus.billdesk.data.PaymentSplit
 import com.skyplus.billdesk.data.MenuSeeder
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.entity.CategoryEntity
 import com.skyplus.billdesk.data.db.entity.MenuItemEntity
+import com.skyplus.billdesk.model.Money
 import com.skyplus.billdesk.model.OrderType
 import com.skyplus.billdesk.model.PaymentMode
 import com.skyplus.billdesk.model.UserRole
@@ -21,6 +23,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** What the cashier picked. MIXED is a till concept, not a payment mode. */
+enum class PaymentChoice(val label: String, val mode: PaymentMode?) {
+  CASH("Cash", PaymentMode.CASH),
+  CARD("Card", PaymentMode.CARD),
+  UPI("UPI", PaymentMode.UPI),
+  MIXED("Mixed", null),
+}
+
 data class BillingUiState(
   val categories: List<CategoryEntity> = emptyList(),
   val items: List<MenuItemEntity> = emptyList(),
@@ -29,6 +39,9 @@ data class BillingUiState(
   val discountPercent: Double = 0.0,
   val serviceChargePercent: Double = 0.0,
   val totals: BillTotals? = null,
+  val paymentChoice: PaymentChoice = PaymentChoice.CASH,
+  /** Rupees typed for the cash part when the bill is paid in more than one way. */
+  val cashPartRupees: String = "",
   val message: String? = null,
 ) {
   val visibleItems: List<MenuItemEntity>
@@ -118,6 +131,30 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
     recalculate()
   }
 
+  fun setPaymentChoice(choice: PaymentChoice) {
+    _state.update { it.copy(paymentChoice = choice, cashPartRupees = if (choice == PaymentChoice.MIXED) it.cashPartRupees else "") }
+  }
+
+  fun setCashPart(text: String) {
+    _state.update { it.copy(cashPartRupees = text.filter { ch -> ch.isDigit() || ch == '.' }) }
+  }
+
+  /**
+   * How the money arrived. A mixed bill needs both parts above zero: recording a
+   * zero-value payment row would make the drawer reconciliation wrong.
+   */
+  private fun splitsFor(totalPaise: Long, choice: PaymentChoice, cashPartRupees: String): Result<List<PaymentSplit>> {
+    choice.mode?.let { mode -> return Result.success(listOf(PaymentSplit(mode, totalPaise))) }
+
+    val cashPaise =
+      runCatching { Money.rupeesToPaise(cashPartRupees) }.getOrElse { return Result.failure(IllegalArgumentException("Enter the cash amount")) }
+    val rest = totalPaise - cashPaise
+    if (cashPaise <= 0 || rest <= 0) {
+      return Result.failure(IllegalArgumentException("The cash part must be less than the total"))
+    }
+    return Result.success(listOf(PaymentSplit(PaymentMode.CASH, cashPaise), PaymentSplit(PaymentMode.UPI, rest)))
+  }
+
   fun clearCart() {
     _state.update { it.copy(cart = emptyList(), totals = null, message = null) }
   }
@@ -130,13 +167,20 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
     }
     viewModelScope.launch {
       runCatching {
-          repository.saveBill(
+          val total = current.totals?.grandTotalPaise
+            ?: BillingEngine.compute(
+              lines = current.cart.map { it.toBillingLine() },
+              discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
+              serviceChargePercent = current.serviceChargePercent,
+            ).grandTotalPaise
+          val splits = splitsFor(total, current.paymentChoice, current.cashPartRupees).getOrThrow()
+          repository.saveBillWithPayments(
             lines = current.cart,
             orderType = OrderType.DINE_IN,
             tableNumber = null,
             discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
             serviceChargePercent = current.serviceChargePercent,
-            paymentMode = PaymentMode.CASH,
+            payments = splits,
             createdByRole = UserRole.CASHIER,
             discountAppliedBy = if (current.discountPercent > 0) UserRole.ADMIN else null,
           )

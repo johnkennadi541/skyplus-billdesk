@@ -6,6 +6,7 @@ import com.skyplus.billdesk.billing.Discount
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.model.OrderType
 import com.skyplus.billdesk.model.PaymentMode
+import com.skyplus.billdesk.data.PaymentSplit
 import com.skyplus.billdesk.model.UserRole
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -112,6 +113,49 @@ class BillRepositoryTest {
 
     assertNotNull("an empty bill must be refused", failure)
     assertEquals(0, database.billDao().count())
+    assertEquals("no bill number may be consumed", null, database.settingsDao().get("next_bill_number"))
+  }
+
+  @Test
+  fun `a bill paid two ways keeps both payments and is labelled MIXED`() = runTest {
+    val lines = cart("Chicken Biryani" to 28_000L)
+    // subtotal 28000, 5% tax = 1400, total 29400
+    val id =
+      repository.saveBillWithPayments(
+        lines = lines,
+        orderType = OrderType.DINE_IN,
+        tableNumber = "T2",
+        discount = Discount.None,
+        serviceChargePercent = 0.0,
+        payments = listOf(PaymentSplit(PaymentMode.CASH, 10_000L), PaymentSplit(PaymentMode.UPI, 19_400L)),
+        createdByRole = UserRole.CASHIER,
+        nowMillis = 2_000L,
+      )
+
+    val payments = database.billDao().paymentsFor(id)
+    assertEquals(2, payments.size)
+    assertEquals(10_000L, payments.first { it.mode == "CASH" }.amountPaise)
+    assertEquals(19_400L, payments.first { it.mode == "UPI" }.amountPaise)
+    assertEquals(BillRepository.MIXED_PAYMENT, database.billDao().byId(id)!!.paymentMode)
+  }
+
+  @Test
+  fun `payments that do not add up are refused and nothing is written`() = runTest {
+    val failure =
+      runCatching {
+        repository.saveBillWithPayments(
+          lines = cart("Veg Meals" to 18_000L),
+          orderType = OrderType.DINE_IN,
+          tableNumber = null,
+          discount = Discount.None,
+          serviceChargePercent = 0.0,
+          payments = listOf(PaymentSplit(PaymentMode.CASH, 10_000L)),
+          createdByRole = UserRole.CASHIER,
+        )
+      }.exceptionOrNull()
+
+    assertNotNull("a short payment must be refused", failure)
+    assertEquals("no bill may be written", 0, database.billDao().count())
     assertEquals("no bill number may be consumed", null, database.settingsDao().get("next_bill_number"))
   }
 

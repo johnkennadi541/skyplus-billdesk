@@ -19,6 +19,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -85,6 +88,8 @@ fun BillingScreen(
       onDecrement = viewModel::decrement,
       onSave = { viewModel.saveBill { } },
       onClear = viewModel::clearCart,
+      onPaymentChoice = viewModel::setPaymentChoice,
+      onCashPart = viewModel::setCashPart,
     )
     state.message?.let { message ->
       Spacer(Modifier.height(6.dp))
@@ -123,6 +128,8 @@ private fun CartPanel(
   onDecrement: (Long) -> Unit,
   onSave: () -> Unit,
   onClear: () -> Unit,
+  onPaymentChoice: (PaymentChoice) -> Unit,
+  onCashPart: (String) -> Unit,
 ) {
   Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -149,6 +156,26 @@ private fun CartPanel(
           if (totals.serviceChargePaise > 0) TotalRow("Service charge", totals.serviceChargePaise)
           TotalRow("Tax", totals.taxPaise)
           TotalRow("Total", totals.grandTotalPaise, bold = true)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          PaymentChoice.entries.forEach { choice ->
+            FilterChip(
+              selected = state.paymentChoice == choice,
+              onClick = { onPaymentChoice(choice) },
+              label = { Text(choice.label) },
+            )
+          }
+        }
+        if (state.paymentChoice == PaymentChoice.MIXED) {
+          Spacer(Modifier.height(6.dp))
+          OutlinedTextField(
+            value = state.cashPartRupees,
+            onValueChange = onCashPart,
+            label = { Text("Cash part (Rs) — the rest goes to UPI") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          )
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
