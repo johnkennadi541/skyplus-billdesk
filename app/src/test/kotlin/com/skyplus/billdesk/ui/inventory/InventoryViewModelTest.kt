@@ -47,7 +47,7 @@ class InventoryViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun quantityOf(id: Long): Long = database.inventoryDao().itemById(id)!!.quantityBase
+  private suspend fun quantityOf(id: Long): Long = database.inventoryDao().itemById(id)!!.quantityBase
 
   @Test
   fun `opening stock is recorded as a purchase movement`() = runTest {
