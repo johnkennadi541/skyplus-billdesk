@@ -41,7 +41,15 @@ class BillHistoryViewModel(
   suspend fun reload() {
     val range = DaySummary.dayRange(nowMillis())
     val bills = database.billDao().billsBetween(range.first, range.last)
-    _state.update { it.copy(bills = bills, summary = DaySummary.of(bills)) }
+    val payments =
+      if (bills.isEmpty()) {
+        emptyList()
+      } else {
+        database.billDao().paymentsForBills(bills.map { it.id })
+      }
+    _state.update {
+      it.copy(bills = bills, summary = DaySummary.of(bills, payments.groupBy { row -> row.billId }))
+    }
   }
 
   fun open(bill: BillEntity) {

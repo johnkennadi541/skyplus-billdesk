@@ -1,6 +1,7 @@
 package com.skyplus.billdesk.ui.history
 
 import com.skyplus.billdesk.data.db.entity.BillEntity
+import com.skyplus.billdesk.data.db.entity.PaymentEntity
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -89,6 +90,25 @@ class DaySummaryTest {
 
     assertEquals(500L, summary.taxPaise)
     assertEquals(1_000L, summary.discountPaise)
+  }
+
+  @Test
+  fun `a mixed bill splits cash and digital by its payment rows`() {
+    val mixed = bill("B-9", 30_000L, mode = "MIXED")
+    val payments =
+      mapOf(
+        mixed.id to
+          listOf(
+            PaymentEntity(id = 1, billId = mixed.id, mode = "CASH", amountPaise = 12_000L, paidAtEpochMillis = 1L),
+            PaymentEntity(id = 2, billId = mixed.id, mode = "UPI", amountPaise = 18_000L, paidAtEpochMillis = 1L),
+          ),
+      )
+
+    val summary = DaySummary.of(listOf(mixed), payments)
+
+    assertEquals("the bill's MIXED label must not hide the cash", 12_000L, summary.cashPaise)
+    assertEquals(18_000L, summary.digitalPaise)
+    assertEquals(30_000L, summary.grossPaise)
   }
 
   @Test

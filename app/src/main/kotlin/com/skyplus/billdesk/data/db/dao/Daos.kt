@@ -111,6 +111,9 @@ interface BillDao {
   @Query("SELECT * FROM payments WHERE billId = :billId ORDER BY id")
   suspend fun paymentsFor(billId: Long): List<PaymentEntity>
 
+  @Query("SELECT * FROM payments WHERE billId IN (:billIds)")
+  suspend fun paymentsForBills(billIds: List<Long>): List<PaymentEntity>
+
   @Query("SELECT * FROM bills ORDER BY createdAtEpochMillis DESC")
   fun observeAll(): Flow<List<BillEntity>>
 
