@@ -62,24 +62,38 @@ class InventoryViewModel(private val database: AppDatabase) : ViewModel() {
   }
 
   fun refresh() {
-    viewModelScope.launch {
-      val items = database.inventoryDao().activeItems()
-      val lines = items.map { StockLine(item = it, isLow = it.quantityBase <= it.reorderLevelBase) }
-      _state.update {
-        it.copy(lines = lines, lowStockCount = lines.count { line -> line.isLow })
-      }
+    viewModelScope.launch { reload() }
+  }
+
+  /** Suspend form, so a test can await the read instead of racing it. */
+  suspend fun reload() {
+    val items = database.inventoryDao().activeItems()
+    val lines = items.map { StockLine(item = it, isLow = it.quantityBase <= it.reorderLevelBase) }
+    _state.update {
+      it.copy(lines = lines, lowStockCount = lines.count { line -> line.isLow })
     }
   }
 
   fun select(itemId: Long?) = _state.update { it.copy(selectedItemId = itemId, message = null) }
 
   fun addItem(name: String, unit: String, reorderLevelBase: Long, costPerBasePaise: Long, openingQuantity: Long) {
+    viewModelScope.launch {
+      addItemNow(name, unit, reorderLevelBase, costPerBasePaise, openingQuantity)
+    }
+  }
+
+  suspend fun addItemNow(
+    name: String,
+    unit: String,
+    reorderLevelBase: Long,
+    costPerBasePaise: Long,
+    openingQuantity: Long,
+  ) {
     if (name.isBlank()) {
       _state.update { it.copy(message = "Give the item a name") }
       return
     }
-    viewModelScope.launch {
-      runCatching {
+    runCatching {
           val id =
             database.inventoryDao().insertItem(
               InventoryItemEntity(
@@ -103,10 +117,9 @@ class InventoryViewModel(private val database: AppDatabase) : ViewModel() {
             )
           }
         }
-        .onSuccess { _state.update { it.copy(message = "$name added") } }
-        .onFailure { error -> _state.update { it.copy(message = error.message ?: "Could not add the item") } }
-      refresh()
-    }
+      .onSuccess { _state.update { it.copy(message = "$name added") } }
+      .onFailure { error -> _state.update { it.copy(message = error.message ?: "Could not add the item") } }
+    reload()
   }
 
   /**
@@ -121,12 +134,21 @@ class InventoryViewModel(private val database: AppDatabase) : ViewModel() {
     reason: WasteReason? = null,
     note: String = "",
   ) {
+    viewModelScope.launch { recordNow(itemId, kind, quantity, reason, note) }
+  }
+
+  suspend fun recordNow(
+    itemId: Long,
+    kind: MovementKind,
+    quantity: Long,
+    reason: WasteReason? = null,
+    note: String = "",
+  ) {
     if (quantity <= 0) {
       _state.update { it.copy(message = "Quantity must be more than zero") }
       return
     }
-    viewModelScope.launch {
-      runCatching {
+    runCatching {
           val signed = if (kind.isIncoming) quantity else -quantity
           val detail =
             when {
@@ -145,10 +167,9 @@ class InventoryViewModel(private val database: AppDatabase) : ViewModel() {
             ),
           )
         }
-        .onSuccess { _state.update { it.copy(message = "${kind.label} recorded") } }
-        .onFailure { error -> _state.update { it.copy(message = error.message ?: "Could not record it") } }
-      refresh()
-    }
+      .onSuccess { _state.update { it.copy(message = "${kind.label} recorded") } }
+      .onFailure { error -> _state.update { it.copy(message = error.message ?: "Could not record it") } }
+    reload()
   }
 
   companion object {

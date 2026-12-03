@@ -51,7 +51,7 @@ class InventoryViewModelTest {
 
   @Test
   fun `opening stock is recorded as a purchase movement`() = runTest {
-    viewModel.addItem(name = "Rice", unit = "g", reorderLevelBase = 1_000, costPerBasePaise = 6, openingQuantity = 5_000)
+    viewModel.addItemNow(name = "Rice", unit = "g", reorderLevelBase = 1_000, costPerBasePaise = 6, openingQuantity = 5_000)
 
     val item = viewModel.state.value.lines.single().item
     assertEquals(5_000L, quantityOf(item.id))
@@ -62,23 +62,23 @@ class InventoryViewModelTest {
 
   @Test
   fun `stock in adds and stock out subtracts`() = runTest {
-    viewModel.addItem("Milk", "ml", 500, 1, 1_000)
+    viewModel.addItemNow("Milk", "ml", 500, 1, 1_000)
     val id = viewModel.state.value.lines.single().item.id
 
-    viewModel.record(id, MovementKind.PURCHASE, 500)
+    viewModel.recordNow(id, MovementKind.PURCHASE, 500)
     assertEquals(1_500L, quantityOf(id))
 
-    viewModel.record(id, MovementKind.USAGE, 300)
+    viewModel.recordNow(id, MovementKind.USAGE, 300)
     assertEquals(1_200L, quantityOf(id))
     assertEquals(3, database.inventoryDao().movementsFor(id).size)
   }
 
   @Test
   fun `waste reduces stock and keeps the reason`() = runTest {
-    viewModel.addItem("Paneer", "g", 200, 40, 800)
+    viewModel.addItemNow("Paneer", "g", 200, 40, 800)
     val id = viewModel.state.value.lines.single().item.id
 
-    viewModel.record(id, MovementKind.WASTAGE, 300, reason = WasteReason.SPOILAGE, note = "left out overnight")
+    viewModel.recordNow(id, MovementKind.WASTAGE, 300, reason = WasteReason.SPOILAGE, note = "left out overnight")
 
     assertEquals(500L, quantityOf(id))
     val waste = database.inventoryDao().movementsFor(id).first { it.type == "WASTAGE" }
@@ -89,11 +89,11 @@ class InventoryViewModelTest {
 
   @Test
   fun `an item at or below its reorder level is flagged`() = runTest {
-    viewModel.addItem("Coffee powder", "g", 1_000, 50, 2_000)
+    viewModel.addItemNow("Coffee powder", "g", 1_000, 50, 2_000)
     val id = viewModel.state.value.lines.single().item.id
     assertTrue("2,000 is above 1,000, so nothing is low", viewModel.state.value.lines.none { it.isLow })
 
-    viewModel.record(id, MovementKind.USAGE, 1_000)
+    viewModel.recordNow(id, MovementKind.USAGE, 1_000)
 
     val line = viewModel.state.value.lines.single()
     assertTrue("exactly at the reorder level counts as low", line.isLow)
@@ -102,10 +102,10 @@ class InventoryViewModelTest {
 
   @Test
   fun `waste that would go below zero is refused and changes nothing`() = runTest {
-    viewModel.addItem("Curd", "g", 100, 8, 200)
+    viewModel.addItemNow("Curd", "g", 100, 8, 200)
     val id = viewModel.state.value.lines.single().item.id
 
-    viewModel.record(id, MovementKind.WASTAGE, 500, reason = WasteReason.BREAKAGE)
+    viewModel.recordNow(id, MovementKind.WASTAGE, 500, reason = WasteReason.BREAKAGE)
 
     assertEquals("the quantity must be untouched", 200L, quantityOf(id))
     assertEquals("no movement row may be written", 1, database.inventoryDao().movementsFor(id).size)
@@ -114,10 +114,10 @@ class InventoryViewModelTest {
 
   @Test
   fun `a zero quantity is refused before it reaches the database`() = runTest {
-    viewModel.addItem("Oil", "ml", 100, 12, 300)
+    viewModel.addItemNow("Oil", "ml", 100, 12, 300)
     val id = viewModel.state.value.lines.single().item.id
 
-    viewModel.record(id, MovementKind.USAGE, 0)
+    viewModel.recordNow(id, MovementKind.USAGE, 0)
 
     assertEquals(300L, quantityOf(id))
     assertEquals(1, database.inventoryDao().movementsFor(id).size)
