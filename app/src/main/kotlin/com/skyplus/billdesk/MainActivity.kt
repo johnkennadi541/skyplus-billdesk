@@ -3,11 +3,16 @@ package com.skyplus.billdesk
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +29,8 @@ import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.DatabasePassphraseProvider
 import com.skyplus.billdesk.ui.billing.BillingScreen
 import com.skyplus.billdesk.ui.billing.BillingViewModel
+import com.skyplus.billdesk.ui.inventory.InventoryScreen
+import com.skyplus.billdesk.ui.inventory.InventoryViewModel
 import com.skyplus.billdesk.ui.login.LoginRoute
 import com.skyplus.billdesk.ui.theme.SkyPlusBillDeskTheme
 
@@ -62,12 +69,27 @@ private fun AppEntry() {
         val database = remember {
             AppDatabase.build(context, DatabasePassphraseProvider(context).passphrase())
         }
+        var tab by remember { mutableStateOf(0) }
         val billingViewModel: BillingViewModel =
             viewModel(factory = BillingViewModel.factory(database))
-        BillingScreen(
-            viewModel = billingViewModel,
-            onSignOut = { unlocked = false },
-        )
+        val inventoryViewModel: InventoryViewModel =
+            viewModel(factory = InventoryViewModel.factory(database))
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f)) {
+                when (tab) {
+                    0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
+                    else -> InventoryScreen(viewModel = inventoryViewModel)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                OutlinedButton(onClick = { tab = 0 }, enabled = tab != 0) { Text("Till") }
+                OutlinedButton(onClick = { tab = 1 }, enabled = tab != 1) { Text("Stock") }
+            }
+        }
         return
     }
 

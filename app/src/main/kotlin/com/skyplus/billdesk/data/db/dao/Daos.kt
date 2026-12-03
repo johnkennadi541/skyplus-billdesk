@@ -132,6 +132,9 @@ interface InventoryDao {
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertMovement(movement: StockMovementEntity): Long
 
+  @Query("SELECT * FROM inventory_items WHERE isActive = 1 ORDER BY name")
+  suspend fun activeItems(): List<InventoryItemEntity>
+
   @Query("SELECT * FROM inventory_items WHERE id = :id") suspend fun itemById(id: Long): InventoryItemEntity?
 
   @Query("SELECT * FROM inventory_items WHERE isActive = 1 ORDER BY name")
