@@ -55,6 +55,12 @@ interface MenuDao {
   @Query("SELECT * FROM menu_items WHERE isActive = 1 ORDER BY name")
   fun observeActiveMenuItems(): Flow<List<MenuItemEntity>>
 
+  @Query("SELECT * FROM categories WHERE isActive = 1 ORDER BY sortOrder, name")
+  suspend fun activeCategories(): List<CategoryEntity>
+
+  @Query("SELECT * FROM menu_items WHERE isActive = 1 ORDER BY name")
+  suspend fun activeMenuItems(): List<MenuItemEntity>
+
   @Query("SELECT * FROM menu_items WHERE code = :code LIMIT 1")
   suspend fun byCode(code: String): MenuItemEntity?
 
