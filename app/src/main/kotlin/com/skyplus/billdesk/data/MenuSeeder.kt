@@ -25,14 +25,14 @@ object MenuSeeder {
 
     val items =
       listOf(
-        MenuItemEntity(code = "S01", name = "Gobi 65", categoryId = starters, pricePaise = 16_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "S02", name = "Paneer Tikka", categoryId = starters, pricePaise = 22_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "M01", name = "Chicken Biryani", categoryId = mains, pricePaise = 28_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "M02", name = "Veg Meals", categoryId = mains, pricePaise = 18_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "M03", name = "Mutton Curry", categoryId = mains, pricePaise = 32_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "B01", name = "Filter Coffee", categoryId = beverages, pricePaise = 4_000L, taxPercentHundredths = 500),
-        MenuItemEntity(code = "B02", name = "Fresh Lime Soda", categoryId = beverages, pricePaise = 6_000L, taxPercentHundredths = 1200),
-        MenuItemEntity(code = "C01", name = "Meals + Coffee", categoryId = combos, pricePaise = 21_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "101", name = "Gobi 65", categoryId = starters, pricePaise = 16_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "102", name = "Paneer Tikka", categoryId = starters, pricePaise = 22_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "103", name = "Chicken Biryani", categoryId = mains, pricePaise = 28_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "104", name = "Veg Meals", categoryId = mains, pricePaise = 18_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "105", name = "Mutton Curry", categoryId = mains, pricePaise = 32_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "106", name = "Filter Coffee", categoryId = beverages, pricePaise = 4_000L, taxPercentHundredths = 500),
+        MenuItemEntity(code = "107", name = "Fresh Lime Soda", categoryId = beverages, pricePaise = 6_000L, taxPercentHundredths = 1200),
+        MenuItemEntity(code = "108", name = "Meals + Coffee", categoryId = combos, pricePaise = 21_000L, taxPercentHundredths = 500),
       )
     items.forEach { menuDao.insertMenuItem(it) }
   }

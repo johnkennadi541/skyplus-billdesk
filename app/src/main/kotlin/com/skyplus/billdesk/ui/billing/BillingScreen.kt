@@ -19,12 +19,17 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +53,8 @@ fun BillingScreen(
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.state.collectAsState()
+  var codeText by remember { mutableStateOf("") }
+  var showNewItem by remember { mutableStateOf(false) }
 
   Column(modifier = modifier.fillMaxSize().padding(12.dp)) {
     Row(
@@ -57,6 +64,27 @@ fun BillingScreen(
     ) {
       Text("New bill", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
       OutlinedButton(onClick = onSignOut) { Text("Lock") }
+    }
+
+    Spacer(Modifier.height(6.dp))
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      OutlinedTextField(
+        value = codeText,
+        onValueChange = { text -> codeText = text.filter { it.isDigit() }.take(3) },
+        label = { Text("Item code") },
+        singleLine = true,
+        modifier = Modifier.weight(1f),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      )
+      Button(onClick = {
+        viewModel.addByCode(codeText)
+        codeText = ""
+      }, enabled = codeText.isNotBlank()) { Text("Add") }
+      OutlinedButton(onClick = { showNewItem = true }) { Text("New item") }
     }
 
     Spacer(Modifier.height(8.dp))
@@ -96,6 +124,72 @@ fun BillingScreen(
       Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
     }
   }
+
+  if (showNewItem) {
+    NewItemDialog(
+      categories = state.categories,
+      defaultCategoryId = state.selectedCategoryId,
+      onDismiss = { showNewItem = false },
+      onConfirm = { name, price, tax, categoryId ->
+        viewModel.addMenuItem(name, price, tax, categoryId)
+        showNewItem = false
+      },
+    )
+  }
+}
+
+@Composable
+private fun NewItemDialog(
+  categories: List<com.skyplus.billdesk.data.db.entity.CategoryEntity>,
+  defaultCategoryId: Long?,
+  onDismiss: () -> Unit,
+  onConfirm: (String, String, String, Long) -> Unit,
+) {
+  var name by remember { mutableStateOf("") }
+  var price by remember { mutableStateOf("") }
+  var tax by remember { mutableStateOf("5") }
+  var categoryId by remember { mutableStateOf(defaultCategoryId ?: categories.firstOrNull()?.id ?: 0L) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("New menu item") },
+    text = {
+      Column {
+        Text(
+          "The code is given automatically — 101, 102, 103…",
+          style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+        OutlinedTextField(
+          value = price,
+          onValueChange = { text -> price = text.filter { it.isDigit() || it == '.' } },
+          label = { Text("Price (Rs)") },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        OutlinedTextField(
+          value = tax,
+          onValueChange = { text -> tax = text.filter { it.isDigit() || it == '.' } },
+          label = { Text("Tax %") },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          categories.take(3).forEach { category ->
+            FilterChip(
+              selected = categoryId == category.id,
+              onClick = { categoryId = category.id },
+              label = { Text(category.name) },
+            )
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onConfirm(name, price, tax, categoryId) }) { Text("Add") }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }
 
 @Composable

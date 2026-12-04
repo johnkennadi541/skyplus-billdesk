@@ -7,6 +7,7 @@ import com.skyplus.billdesk.billing.BillTotals
 import com.skyplus.billdesk.billing.BillingEngine
 import com.skyplus.billdesk.billing.Discount
 import com.skyplus.billdesk.data.BillRepository
+import com.skyplus.billdesk.data.MenuRepository
 import com.skyplus.billdesk.data.CartLine
 import com.skyplus.billdesk.data.PaymentSplit
 import com.skyplus.billdesk.data.MenuSeeder
@@ -62,6 +63,7 @@ data class BillingUiState(
 class BillingViewModel(private val database: AppDatabase) : ViewModel() {
 
   private val repository = BillRepository(database)
+  private val menuRepository = MenuRepository(database)
   private val _state = MutableStateFlow(BillingUiState())
   val state: StateFlow<BillingUiState> = _state.asStateFlow()
 
@@ -82,6 +84,50 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
   }
 
   fun selectCategory(id: Long) = _state.update { it.copy(selectedCategoryId = id) }
+
+  /**
+   * Puts an item on the bill from its three-digit code. A cashier who types 103 gets
+   * a Chicken Biryani without looking away from the customer, which is the whole
+   * point of the code.
+   */
+  fun addByCode(code: String) {
+    viewModelScope.launch {
+      val item = menuRepository.findByCode(code)
+      if (item == null) {
+        _state.update { it.copy(message = "No item with code ${code.trim()}") }
+      } else {
+        addItem(item)
+        _state.update { it.copy(message = "${item.code} · ${item.name} added") }
+      }
+    }
+  }
+
+  /** Adds a new menu item; the code is assigned by the repository, never typed. */
+  fun addMenuItem(name: String, priceRupees: String, taxPercent: String, categoryId: Long) {
+    viewModelScope.launch {
+      val price = runCatching { Money.rupeesToPaise(priceRupees) }.getOrNull()
+      if (price == null) {
+        _state.update { it.copy(message = "Enter the price as a rupee amount") }
+        return@launch
+      }
+      runCatching {
+          val tax = (taxPercent.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
+          menuRepository.addItem(
+            name = name,
+            pricePaise = price,
+            taxPercentHundredths = (tax * 100).toLong(),
+            categoryId = categoryId,
+          )
+        }
+        .onSuccess { (_, code) ->
+          _state.update { it.copy(message = "$name added as $code") }
+          val categories = database.menuDao().activeCategories()
+          val items = database.menuDao().activeMenuItems()
+          _state.update { it.copy(categories = categories, items = items) }
+        }
+        .onFailure { error -> _state.update { it.copy(message = error.message ?: "Could not add the item") } }
+    }
+  }
 
   fun addItem(item: MenuItemEntity) {
     _state.update { current ->
