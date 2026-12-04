@@ -70,7 +70,7 @@ endpoint and an API key, and a `curl` line to test it.
 The handler's logic is tested without AWS:
 
 ```bash
-node --test aws/lambda/sync/
+node --test aws/lambda/sync/handler.test.mjs
 ```
 
 Eight tests cover the key layout, validation, idempotency (the same batch twice
