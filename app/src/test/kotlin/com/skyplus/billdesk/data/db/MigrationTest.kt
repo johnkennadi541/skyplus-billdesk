@@ -87,9 +87,9 @@ class MigrationTest {
     db.close()
   }
 
-  private fun openVersionTwo(): AppDatabase =
+  private fun openLatest(): AppDatabase =
     Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-      .addMigrations(AppDatabase.MIGRATION_1_2)
+      .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
       .allowMainThreadQueries()
       .build()
 
@@ -97,14 +97,51 @@ class MigrationTest {
   fun `a version one database upgrades without losing its data`() = runTest {
     buildVersionOneDatabase()
 
-    val database = openVersionTwo()
+    val database = openLatest()
     try {
       assertEquals(
         "the settings row from version 1 must survive",
         "Anandha Bhavan",
         database.settingsDao().get("restaurant_name"),
       )
-      assertEquals("version 2 is what we just opened", 2, database.openHelper.readableDatabase.version)
+      assertEquals("the database is now at version 3", 3, database.openHelper.readableDatabase.version)
+    } finally {
+      database.close()
+    }
+  }
+
+  @Test
+  fun `a bill line from before the split still reads as payer zero`() = runTest {
+    buildVersionOneDatabase()
+
+    val database = openLatest()
+    try {
+      val billId =
+        database.billDao().insertBill(
+          com.skyplus.billdesk.data.db.entity.BillEntity(
+            billNumber = "B-000900",
+            createdAtEpochMillis = 5L,
+            orderType = "DINE_IN",
+            subtotalPaise = 1_000L,
+            taxPaise = 0L,
+            serviceChargePaise = 0L,
+            discountPaise = 0L,
+            grandTotalPaise = 1_000L,
+            createdByRole = "CASHIER",
+          ),
+        )
+      database.billDao().insertLines(
+        listOf(
+          com.skyplus.billdesk.data.db.entity.BillItemEntity(
+            billId = billId,
+            menuItemId = 1,
+            nameSnapshot = "Veg Meals",
+            unitPricePaise = 1_000L,
+            quantity = 1,
+          ),
+        ),
+      )
+      assertEquals(0, database.billDao().linesFor(billId).single().payerIndex)
     } finally {
       database.close()
     }
@@ -114,7 +151,7 @@ class MigrationTest {
   fun `the khata tables exist after the upgrade`() = runTest {
     buildVersionOneDatabase()
 
-    val database = openVersionTwo()
+    val database = openLatest()
     try {
       // Both would throw if the migration had not created them.
       assertTrue(database.khataDao().customersWithBalance().isEmpty())

@@ -118,6 +118,8 @@ fun BillingScreen(
       onClear = viewModel::clearCart,
       onPaymentChoice = viewModel::setPaymentChoice,
       onCashPart = viewModel::setCashPart,
+      onToggleSplit = viewModel::toggleSplit,
+      onCyclePayer = viewModel::cyclePayer,
     )
     state.message?.let { message ->
       Spacer(Modifier.height(6.dp))
@@ -224,6 +226,8 @@ private fun CartPanel(
   onClear: () -> Unit,
   onPaymentChoice: (PaymentChoice) -> Unit,
   onCashPart: (String) -> Unit,
+  onToggleSplit: () -> Unit,
+  onCyclePayer: (Long) -> Unit,
 ) {
   Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -237,6 +241,12 @@ private fun CartPanel(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text("${line.quantity} x ${line.name}", modifier = Modifier.weight(1f))
+            if (state.splitEnabled) {
+              OutlinedButton(onClick = { onCyclePayer(line.menuItemId) }) {
+                Text("P${line.payerIndex + 1}")
+              }
+              Spacer(Modifier.width(6.dp))
+            }
             Text("Rs ${Money.format(line.lineTotalPaise)}")
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = { onDecrement(line.menuItemId) }) { Text("-") }
@@ -251,6 +261,28 @@ private fun CartPanel(
           TotalRow("Tax", totals.taxPaise)
           TotalRow("Total", totals.grandTotalPaise, bold = true)
         }
+        Spacer(Modifier.height(8.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("Split between people", style = MaterialTheme.typography.bodyMedium)
+          OutlinedButton(onClick = onToggleSplit) {
+            Text(if (state.splitEnabled) "Split on" else "Split")
+          }
+        }
+        if (state.splitEnabled && state.perPayerShares.isNotEmpty()) {
+          state.perPayerShares.entries.sortedBy { it.key }.forEach { (payer, share) ->
+            TotalRow("Person ${payer + 1}", share)
+          }
+          Text(
+            "Tap P1 / P2 on a line to move it to another person.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           PaymentChoice.entries.forEach { choice ->

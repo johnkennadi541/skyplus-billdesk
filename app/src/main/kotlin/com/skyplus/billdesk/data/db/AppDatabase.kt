@@ -79,7 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
   abstract fun khataDao(): KhataDao
 
   companion object {
-    const val SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION = 3
     const val DATABASE_NAME = "skyplus_billdesk.db"
 
     /**
@@ -92,7 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
       return Room
         .databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
         .openHelperFactory(SupportFactory(passphrase))
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()
     }
 
@@ -124,6 +124,20 @@ abstract class AppDatabase : RoomDatabase() {
             "CREATE INDEX IF NOT EXISTS `index_credit_entries_customerId_atEpochMillis` " +
               "ON `credit_entries` (`customerId`, `atEpochMillis`)",
           )
+        }
+      }
+
+    /**
+     * Version 2 to 3: split bills.
+     *
+     * One column, defaulted, so every existing bill line keeps payer 0 and no row is
+     * rewritten. ALTER TABLE ADD COLUMN with a default is safe on SQLite and does not
+     * need a table copy.
+     */
+    val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `bill_items` ADD COLUMN `payerIndex` INTEGER NOT NULL DEFAULT 0")
         }
       }
 
