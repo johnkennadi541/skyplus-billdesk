@@ -61,7 +61,12 @@ import net.sqlcipher.database.SupportFactory
     CreditEntryEntity::class,
   ],
   version = AppDatabase.SCHEMA_VERSION,
-  exportSchema = true,
+  // Kept off: with it on, the debug and release KSP tasks both read and write the
+  // same schema file and the build fails intermittently with "Empty schema file".
+  // The version-1 JSON this project needs is committed under app/schemas, which is
+  // what MigrationTest builds its old database from. To capture a future version,
+  // flip this to true for one CI run and download the room-schemas artifact.
+  exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
   abstract fun userDao(): UserDao
