@@ -63,6 +63,34 @@ class MenuRepository(private val database: AppDatabase) {
    * The whole code is required: "1" is not "101". Guessing would put the wrong dish
    * on a bill, and a wrong bill costs more than typing two more digits.
    */
+  /** Every item, active or not, for the menu screen. */
+  suspend fun allItems(): List<MenuItemEntity> = database.menuDao().allMenuItems()
+
+  /**
+   * Edits an item. Past bills are untouched on purpose: each bill carries its own copy
+   * of the name and price it was sold at, so a price change today cannot rewrite the
+   * takings of last week.
+   */
+  suspend fun updateItem(
+    id: Long,
+    name: String,
+    pricePaise: Long,
+    taxPercentHundredths: Long,
+    isActive: Boolean,
+  ) {
+    require(name.isNotBlank()) { "An item needs a name" }
+    require(pricePaise >= 0) { "Price must not be negative" }
+    database
+      .menuDao()
+      .updateItem(
+        id = id,
+        name = name.trim(),
+        pricePaise = pricePaise,
+        taxPercentHundredths = taxPercentHundredths.coerceIn(0, 10_000),
+        isActive = isActive,
+      )
+  }
+
   suspend fun findByCode(code: String): MenuItemEntity? {
     val trimmed = code.trim()
     if (trimmed.isEmpty()) return null
