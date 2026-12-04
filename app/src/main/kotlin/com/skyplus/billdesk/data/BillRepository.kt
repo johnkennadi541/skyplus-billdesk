@@ -22,6 +22,8 @@ data class CartLine(
   val quantity: Int,
   val taxPercent: Double = 0.0,
   val note: String = "",
+  /** Which person at the table this line belongs to. 0 when the bill is not split. */
+  val payerIndex: Int = 0,
 ) {
   init {
     require(quantity > 0) { "Quantity must be at least 1" }
@@ -30,6 +32,8 @@ data class CartLine(
   val lineTotalPaise: Long get() = unitPricePaise * quantity
 
   fun withQuantity(newQuantity: Int): CartLine = copy(quantity = newQuantity.coerceAtLeast(1))
+
+  fun withPayer(index: Int): CartLine = copy(payerIndex = index.coerceAtLeast(0))
 
   fun toBillingLine(): BillingLine =
     BillingLine(unitPricePaise = unitPricePaise, quantity = quantity, taxPercent = taxPercent)
@@ -182,6 +186,7 @@ class BillRepository(private val database: AppDatabase) {
             unitPricePaise = line.unitPricePaise,
             quantity = line.quantity,
             note = line.note,
+            payerIndex = line.payerIndex,
           )
         },
       )

@@ -114,6 +114,12 @@ data class BillItemEntity(
     val unitPricePaise: Long,
     val quantity: Int,
     val note: String = "",
+    /**
+     * Which payer this line belongs to when a table splits the bill. 0 for an
+     * ordinary bill; 0, 1, 2... when two or three people pay separately. The line
+     * itself never changes owner once saved, so the split stays explainable.
+     */
+    val payerIndex: Int = 0,
 )
 
 @Entity(tableName = "payments", indices = [Index(value = ["billId"])])

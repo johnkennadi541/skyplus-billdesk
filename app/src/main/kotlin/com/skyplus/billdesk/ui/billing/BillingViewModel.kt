@@ -10,6 +10,7 @@ import com.skyplus.billdesk.data.BillRepository
 import com.skyplus.billdesk.data.MenuRepository
 import com.skyplus.billdesk.data.CartLine
 import com.skyplus.billdesk.data.PaymentSplit
+import com.skyplus.billdesk.data.SplitCalculator
 import com.skyplus.billdesk.data.MenuSeeder
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.entity.CategoryEntity
@@ -40,7 +41,12 @@ data class BillingUiState(
   val discountPercent: Double = 0.0,
   val serviceChargePercent: Double = 0.0,
   val totals: BillTotals? = null,
+  /** What each payer owes when the bill is split; empty otherwise. */
+  val perPayerShares: Map<Int, Long> = emptyMap(),
   val paymentChoice: PaymentChoice = PaymentChoice.CASH,
+  /** True when the table is paying separately, one payer per group of items. */
+  val splitEnabled: Boolean = false,
+  val payerCount: Int = 2,
   /** Rupees typed for the cash part when the bill is paid in more than one way. */
   val cashPartRupees: String = "",
   val message: String? = null,
@@ -49,6 +55,8 @@ data class BillingUiState(
     get() = selectedCategoryId?.let { id -> items.filter { it.categoryId == id } } ?: items
 
   val cartCount: Int get() = cart.sumOf { it.quantity }
+
+
 }
 
 /**
@@ -177,6 +185,45 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
     recalculate()
   }
 
+  fun toggleSplit() {
+    _state.update { current ->
+      val enabled = !current.splitEnabled
+      current.copy(
+        splitEnabled = enabled,
+        cart = if (enabled) current.cart else current.cart.map { it.withPayer(0) },
+      )
+    }
+    recalculate()
+  }
+
+  fun setPayerCount(count: Int) {
+    _state.update { current ->
+      val safe = count.coerceIn(2, MAX_PAYERS)
+      current.copy(
+        payerCount = safe,
+        cart = current.cart.map { line -> line.withPayer(line.payerIndex.coerceAtMost(safe - 1)) },
+      )
+    }
+    recalculate()
+  }
+
+  /** Cycles a line through the payers: 0 -> 1 -> ... -> 0. */
+  fun cyclePayer(menuItemId: Long) {
+    _state.update { current ->
+      current.copy(
+        cart =
+          current.cart.map { line ->
+            if (line.menuItemId == menuItemId) {
+              line.withPayer((line.payerIndex + 1) % current.payerCount)
+            } else {
+              line
+            }
+          },
+      )
+    }
+    recalculate()
+  }
+
   fun setPaymentChoice(choice: PaymentChoice) {
     _state.update { it.copy(paymentChoice = choice, cashPartRupees = if (choice == PaymentChoice.MIXED) it.cashPartRupees else "") }
   }
@@ -219,7 +266,22 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
               discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
               serviceChargePercent = current.serviceChargePercent,
             ).grandTotalPaise
-          val splits = splitsFor(total, current.paymentChoice, current.cashPartRupees).getOrThrow()
+          val splits =
+            if (current.splitEnabled) {
+              // One payment per payer. A split bill is settled person by person, so
+              // the payments table records who paid what rather than one lump.
+              val shares =
+                SplitCalculator.sharePerPayer(
+                  lines = current.cart,
+                  discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
+                  serviceChargePercent = current.serviceChargePercent,
+                )
+              shares.values
+                .filter { it > 0 }
+                .map { PaymentSplit(current.paymentChoice.mode ?: PaymentMode.CASH, it) }
+            } else {
+              splitsFor(total, current.paymentChoice, current.cashPartRupees).getOrThrow()
+            }
           repository.saveBillWithPayments(
             lines = current.cart,
             orderType = OrderType.DINE_IN,
@@ -255,10 +317,22 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
           serviceChargePercent = current.serviceChargePercent,
         )
       }
-    _state.update { it.copy(totals = totals) }
+    val shares =
+      if (totals == null || !current.splitEnabled) {
+        emptyMap()
+      } else {
+        SplitCalculator.sharePerPayer(
+          lines = current.cart,
+          discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
+          serviceChargePercent = current.serviceChargePercent,
+        )
+      }
+    _state.update { it.copy(totals = totals, perPayerShares = shares) }
   }
 
   companion object {
+    const val MAX_PAYERS = 4
+
     fun factory(database: AppDatabase): ViewModelProvider.Factory =
       object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
