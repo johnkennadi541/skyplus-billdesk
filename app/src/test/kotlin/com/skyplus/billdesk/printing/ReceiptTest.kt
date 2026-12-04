@@ -103,7 +103,7 @@ class ReceiptTest {
         shop = shop,
       )
 
-    assertTrue(lines.any { it.contains("Discount") && it.contains("-20.00") })
+    assertTrue(lines.any { it.contains("Discount") && it.contains("-Rs 20.00") })
     assertTrue("a voided bill must be unmistakable", lines.any { it.contains("VOID") })
   }
 

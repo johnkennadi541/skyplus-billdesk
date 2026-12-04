@@ -35,7 +35,7 @@ class EscPosTest {
     val bytes = EscPosBuilder().line("Rs 100 ₹").build()
     val text = String(bytes, Charsets.US_ASCII)
 
-    assertEquals("Rs 100 ??\n", text)
+    assertEquals("Rs 100 ?\n", text)
   }
 
   @Test
