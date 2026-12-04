@@ -57,11 +57,16 @@ class MenuRepository(private val database: AppDatabase) {
     return candidate.toString().padStart(3, '0')
   }
 
-  /** The item a cashier means when they type [code]. Null when nothing matches. */
+  /**
+   * The item a cashier means when they type [code]. Null when nothing matches.
+   *
+   * The whole code is required: "1" is not "101". Guessing would put the wrong dish
+   * on a bill, and a wrong bill costs more than typing two more digits.
+   */
   suspend fun findByCode(code: String): MenuItemEntity? {
     val trimmed = code.trim()
     if (trimmed.isEmpty()) return null
-    return database.menuDao().byCode(trimmed) ?: database.menuDao().byCode(trimmed.padStart(3, '0'))
+    return database.menuDao().byCode(trimmed)
   }
 
   companion object {

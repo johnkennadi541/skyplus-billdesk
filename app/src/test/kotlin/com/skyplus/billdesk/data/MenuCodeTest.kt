@@ -32,7 +32,12 @@ class MenuCodeTest {
     val context: Context = ApplicationProvider.getApplicationContext()
     database = AppDatabase.inMemory(context)
     repository = MenuRepository(database)
+  }
+
+  /** Created per test: the seeder only runs when the menu is completely empty. */
+  private suspend fun newCategory(): Long {
     categoryId = database.menuDao().insertCategory(CategoryEntity(name = "Main Course"))
+    return categoryId
   }
 
   @After
@@ -42,6 +47,7 @@ class MenuCodeTest {
 
   @Test
   fun `codes start at 101 and count up`() = runTest {
+    newCategory()
     val (_, first) = repository.addItem("Gobi 65", 16_000L, 500, categoryId)
     val (_, second) = repository.addItem("Veg Meals", 18_000L, 500, categoryId)
     val (_, third) = repository.addItem("Filter Coffee", 4_000L, 500, categoryId)
@@ -53,6 +59,7 @@ class MenuCodeTest {
 
   @Test
   fun `a free code is reused after a gap, never duplicated`() = runTest {
+    newCategory()
     repository.addItem("A", 1_000L, 0, categoryId) // 101
     repository.addItem("B", 1_000L, 0, categoryId) // 102
     repository.addItem("C", 1_000L, 0, categoryId) // 103
@@ -64,6 +71,7 @@ class MenuCodeTest {
 
   @Test
   fun `a code finds exactly the item it belongs to`() = runTest {
+    newCategory()
     repository.addItem("Chicken Biryani", 28_000L, 500, categoryId)
     repository.addItem("Veg Meals", 18_000L, 500, categoryId)
 
@@ -73,15 +81,17 @@ class MenuCodeTest {
   }
 
   @Test
-  fun `a code typed without its leading digits still resolves`() = runTest {
+  fun `a code must be typed in full, but spaces are forgiven`() = runTest {
+    newCategory()
     repository.addItem("Mutton Curry", 32_000L, 500, categoryId) // 101
 
-    assertEquals("Mutton Curry", repository.findByCode("1")?.name)
+    assertNull("a partial code must not guess an item", repository.findByCode("1"))
     assertEquals("Mutton Curry", repository.findByCode(" 101 ")?.name)
   }
 
   @Test
   fun `an empty code finds nothing`() = runTest {
+    newCategory()
     repository.addItem("Curd Rice", 12_000L, 500, categoryId)
 
     assertNull(repository.findByCode(""))
