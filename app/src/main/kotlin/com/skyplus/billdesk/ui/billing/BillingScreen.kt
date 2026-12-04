@@ -151,6 +151,7 @@ fun BillingScreen(
     NewItemDialog(
       categories = state.categories,
       defaultCategoryId = state.selectedCategoryId,
+      defaultTax = state.defaultTaxPercent,
       onDismiss = { showNewItem = false },
       onConfirm = { name, price, tax, categoryId ->
         viewModel.addMenuItem(name, price, tax, categoryId)
@@ -164,12 +165,13 @@ fun BillingScreen(
 private fun NewItemDialog(
   categories: List<com.skyplus.billdesk.data.db.entity.CategoryEntity>,
   defaultCategoryId: Long?,
+  defaultTax: String,
   onDismiss: () -> Unit,
   onConfirm: (String, String, String, Long) -> Unit,
 ) {
   var name by remember { mutableStateOf("") }
   var price by remember { mutableStateOf("") }
-  var tax by remember { mutableStateOf("5") }
+  var tax by remember { mutableStateOf(defaultTax) }
   var categoryId by remember { mutableStateOf(defaultCategoryId ?: categories.firstOrNull()?.id ?: 0L) }
 
   AlertDialog(

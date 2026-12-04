@@ -11,6 +11,7 @@ import com.skyplus.billdesk.data.MenuRepository
 import com.skyplus.billdesk.data.CartLine
 import com.skyplus.billdesk.data.PaymentSplit
 import com.skyplus.billdesk.data.SplitCalculator
+import com.skyplus.billdesk.ui.settings.SettingsViewModel
 import com.skyplus.billdesk.data.MenuSeeder
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.entity.CategoryEntity
@@ -46,6 +47,8 @@ data class BillingUiState(
   val paymentChoice: PaymentChoice = PaymentChoice.CASH,
   val orderType: OrderType = OrderType.DINE_IN,
   val tableNumber: String = "",
+  /** The shop's default tax rate, from settings, used when a new item is added. */
+  val defaultTaxPercent: String = "5",
   /** True when the table is paying separately, one payer per group of items. */
   val splitEnabled: Boolean = false,
   val payerCount: Int = 2,
@@ -80,6 +83,8 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
   init {
     viewModelScope.launch {
       MenuSeeder.seedIfEmpty(database)
+      val defaultTax = database.settingsDao().get(SettingsViewModel.KEY_DEFAULT_TAX) ?: "5"
+      _state.update { it.copy(defaultTaxPercent = trimTrailingZero(defaultTax)) }
       val categories = database.menuDao().activeCategories()
       val items = database.menuDao().activeMenuItems()
       _state.update {
@@ -336,6 +341,10 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
       }
     _state.update { it.copy(totals = totals, perPayerShares = shares) }
   }
+
+  /** "5.0" reads better as "5" in a text field. */
+  private fun trimTrailingZero(value: String): String =
+    value.trim().removeSuffix(".0").ifBlank { "0" }
 
   companion object {
     const val MAX_PAYERS = 4
