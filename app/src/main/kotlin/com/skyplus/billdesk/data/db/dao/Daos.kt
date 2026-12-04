@@ -61,6 +61,26 @@ interface MenuDao {
   @Query("SELECT * FROM menu_items WHERE isActive = 1 ORDER BY name")
   suspend fun activeMenuItems(): List<MenuItemEntity>
 
+  /** Every item, including the ones switched off, for the menu screen. */
+  @Query("SELECT * FROM menu_items ORDER BY code")
+  suspend fun allMenuItems(): List<MenuItemEntity>
+
+  /**
+   * Editing an item changes the menu, never a bill: bills keep their own copy of the
+   * name and price, so a price change today cannot rewrite last week's takings.
+   */
+  @Query(
+    "UPDATE menu_items SET name = :name, pricePaise = :pricePaise, " +
+      "taxPercentHundredths = :taxPercentHundredths, isActive = :isActive WHERE id = :id",
+  )
+  suspend fun updateItem(
+    id: Long,
+    name: String,
+    pricePaise: Long,
+    taxPercentHundredths: Long,
+    isActive: Boolean,
+  )
+
   @Query("SELECT code FROM menu_items")
   suspend fun allCodes(): List<String>
 

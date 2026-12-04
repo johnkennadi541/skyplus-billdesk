@@ -36,6 +36,8 @@ import com.skyplus.billdesk.ui.inventory.InventoryScreen
 import com.skyplus.billdesk.ui.khata.KhataScreen
 import com.skyplus.billdesk.ui.khata.KhataViewModel
 import com.skyplus.billdesk.ui.reports.ReportsScreen
+import com.skyplus.billdesk.ui.menu.MenuScreen
+import com.skyplus.billdesk.ui.menu.MenuViewModel
 import com.skyplus.billdesk.ui.settings.SettingsScreen
 import com.skyplus.billdesk.ui.settings.SettingsViewModel
 import com.skyplus.billdesk.ui.reports.ReportsViewModel
@@ -95,6 +97,9 @@ private fun AppEntry() {
         val settingsViewModel: SettingsViewModel =
             viewModel(factory = SettingsViewModel.factory(database))
         var showSettings by remember { mutableStateOf(false) }
+        var showMenu by remember { mutableStateOf(false) }
+        val menuViewModel: MenuViewModel =
+            viewModel(factory = MenuViewModel.factory(database))
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -108,8 +113,15 @@ private fun AppEntry() {
             Box(modifier = Modifier.weight(1f)) {
                 if (showSettings) {
                     SettingsScreen(viewModel = settingsViewModel, onClose = { showSettings = false })
+                } else if (showMenu) {
+                    MenuScreen(viewModel = menuViewModel, onClose = { showMenu = false })
                 } else when (tab) {
-                    0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
+                    0 ->
+                      BillingScreen(
+                        viewModel = billingViewModel,
+                        onSignOut = { unlocked = false },
+                        onOpenMenu = { showMenu = true },
+                      )
                     1 -> InventoryScreen(viewModel = inventoryViewModel)
                     2 -> BillHistoryScreen(viewModel = historyViewModel)
                     3 -> ReportsScreen(viewModel = reportsViewModel)
