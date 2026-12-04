@@ -89,7 +89,7 @@ class MigrationTest {
 
   private fun openLatest(): AppDatabase =
     Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-      .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+      .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
       .allowMainThreadQueries()
       .build()
 
@@ -104,7 +104,7 @@ class MigrationTest {
         "Anandha Bhavan",
         database.settingsDao().get("restaurant_name"),
       )
-      assertEquals("the database is now at version 3", 3, database.openHelper.readableDatabase.version)
+      assertEquals("the database is now at version 4", 4, database.openHelper.readableDatabase.version)
     } finally {
       database.close()
     }
@@ -142,6 +142,18 @@ class MigrationTest {
         ),
       )
       assertEquals(0, database.billDao().linesFor(billId).single().payerIndex)
+    } finally {
+      database.close()
+    }
+  }
+
+  @Test
+  fun `the sync outbox exists after the upgrade`() = runTest {
+    buildVersionOneDatabase()
+
+    val database = openLatest()
+    try {
+      assertEquals(0, database.syncOutboxDao().pendingCount())
     } finally {
       database.close()
     }

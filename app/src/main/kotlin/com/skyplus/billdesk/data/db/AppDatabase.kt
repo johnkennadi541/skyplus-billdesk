@@ -8,6 +8,7 @@ import com.skyplus.billdesk.data.db.dao.AuditDao
 import com.skyplus.billdesk.data.db.dao.BillDao
 import com.skyplus.billdesk.data.db.dao.InventoryDao
 import com.skyplus.billdesk.data.db.dao.KhataDao
+import com.skyplus.billdesk.data.db.dao.SyncOutboxDao
 import com.skyplus.billdesk.data.db.dao.MenuDao
 import com.skyplus.billdesk.data.db.dao.OrderDao
 import com.skyplus.billdesk.data.db.dao.SettingsDao
@@ -26,6 +27,7 @@ import com.skyplus.billdesk.data.db.entity.OrderEntity
 import com.skyplus.billdesk.data.db.entity.OrderItemEntity
 import com.skyplus.billdesk.data.db.entity.PaymentEntity
 import com.skyplus.billdesk.data.db.entity.SettingEntity
+import com.skyplus.billdesk.data.db.entity.SyncOutboxEntity
 import com.skyplus.billdesk.data.db.entity.StockMovementEntity
 import com.skyplus.billdesk.data.db.entity.UserEntity
 import net.sqlcipher.database.SQLiteDatabase
@@ -59,6 +61,7 @@ import net.sqlcipher.database.SupportFactory
     AuditLogEntity::class,
     CustomerEntity::class,
     CreditEntryEntity::class,
+    SyncOutboxEntity::class,
   ],
   version = AppDatabase.SCHEMA_VERSION,
   // Kept off: with it on, the debug and release KSP tasks both read and write the
@@ -77,9 +80,10 @@ abstract class AppDatabase : RoomDatabase() {
   abstract fun settingsDao(): SettingsDao
   abstract fun auditDao(): AuditDao
   abstract fun khataDao(): KhataDao
+  abstract fun syncOutboxDao(): SyncOutboxDao
 
   companion object {
-    const val SCHEMA_VERSION = 3
+    const val SCHEMA_VERSION = 4
     const val DATABASE_NAME = "skyplus_billdesk.db"
 
     /**
@@ -92,7 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
       return Room
         .databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
         .openHelperFactory(SupportFactory(passphrase))
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
         .build()
     }
 
@@ -138,6 +142,24 @@ abstract class AppDatabase : RoomDatabase() {
       object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
           db.execSQL("ALTER TABLE `bill_items` ADD COLUMN `payerIndex` INTEGER NOT NULL DEFAULT 0")
+        }
+      }
+
+    /** Version 3 to 4: the sync outbox. One new table, nothing touched. */
+    val MIGRATION_3_4 =
+      object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sync_outbox` (" +
+              "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+              "`entityType` TEXT NOT NULL, `entityId` INTEGER NOT NULL, `operation` TEXT NOT NULL, " +
+              "`enqueuedAtEpochMillis` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, " +
+              "`lastError` TEXT, `syncedAtEpochMillis` INTEGER)",
+          )
+          db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_sync_outbox_syncedAtEpochMillis_enqueuedAtEpochMillis` " +
+              "ON `sync_outbox` (`syncedAtEpochMillis`, `enqueuedAtEpochMillis`)",
+          )
         }
       }
 
