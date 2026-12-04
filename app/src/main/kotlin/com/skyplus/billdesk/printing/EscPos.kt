@@ -38,7 +38,7 @@ class EscPosBuilder {
   /** One line of text. Non-ASCII characters are replaced: most rolls have no glyph for them. */
   fun line(text: String): EscPosBuilder = apply {
     val safe = text.map { if (it.code in 32..126) it else '?' }.joinToString("")
-    out += safe.toByteArray(Charsets.US_ASCII)
+    safe.toByteArray(Charsets.US_ASCII).forEach { out += it }
     out += 0x0A.toByte()
   }
 
