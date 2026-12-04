@@ -32,6 +32,8 @@ import com.skyplus.billdesk.ui.billing.BillingViewModel
 import com.skyplus.billdesk.ui.history.BillHistoryScreen
 import com.skyplus.billdesk.ui.history.BillHistoryViewModel
 import com.skyplus.billdesk.ui.inventory.InventoryScreen
+import com.skyplus.billdesk.ui.khata.KhataScreen
+import com.skyplus.billdesk.ui.khata.KhataViewModel
 import com.skyplus.billdesk.ui.reports.ReportsScreen
 import com.skyplus.billdesk.ui.reports.ReportsViewModel
 import com.skyplus.billdesk.ui.inventory.InventoryViewModel
@@ -85,6 +87,8 @@ private fun AppEntry() {
             viewModel(factory = BillHistoryViewModel.factory(database))
         val reportsViewModel: ReportsViewModel =
             viewModel(factory = ReportsViewModel.factory(database))
+        val khataViewModel: KhataViewModel =
+            viewModel(factory = KhataViewModel.factory(database))
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -99,11 +103,12 @@ private fun AppEntry() {
                     0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
                     1 -> InventoryScreen(viewModel = inventoryViewModel)
                     2 -> BillHistoryScreen(viewModel = historyViewModel)
-                    else -> ReportsScreen(viewModel = reportsViewModel)
+                    3 -> ReportsScreen(viewModel = reportsViewModel)
+                    else -> KhataScreen(viewModel = khataViewModel)
                 }
             }
             SkyPlusTabBar(
-                tabs = listOf(TillTab("Till"), TillTab("Stock"), TillTab("Bills"), TillTab("Reports")),
+                tabs = listOf(TillTab("Till"), TillTab("Stock"), TillTab("Bills"), TillTab("Reports"), TillTab("Khata")),
                 selectedIndex = tab,
                 onSelect = { index -> tab = index },
             )
