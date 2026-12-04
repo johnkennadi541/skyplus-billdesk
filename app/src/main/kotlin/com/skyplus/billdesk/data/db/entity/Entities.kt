@@ -164,3 +164,36 @@ data class AuditLogEntity(
     val action: String,
     val detail: String = "",
 )
+
+/**
+ * A customer the shop gives credit to.
+ *
+ * Khata is how a neighbourhood restaurant actually runs: the regular who eats now
+ * and settles at the end of the month. The customer row holds the name and phone;
+ * the money is never stored here, only derived from [CreditEntryEntity] rows, so a
+ * balance can always be re-explained line by line.
+ */
+@Entity(tableName = "customers", indices = [Index(value = ["phone"], unique = true)])
+data class CustomerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val phone: String,
+    val createdAtEpochMillis: Long,
+    val isActive: Boolean = true,
+)
+
+/**
+ * One movement on a khata: either the shop gave credit (a bill left unpaid) or the
+ * customer paid something back. Amounts are always positive; [type] carries the sign.
+ */
+@Entity(tableName = "credit_entries", indices = [Index(value = ["customerId", "atEpochMillis"])])
+data class CreditEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long,
+    val billId: Long? = null,
+    val type: String,
+    val amountPaise: Long,
+    val atEpochMillis: Long,
+    val byRole: String,
+    val note: String = "",
+)

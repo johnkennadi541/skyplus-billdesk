@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import com.skyplus.billdesk.data.db.dao.AuditDao
 import com.skyplus.billdesk.data.db.dao.BillDao
 import com.skyplus.billdesk.data.db.dao.InventoryDao
+import com.skyplus.billdesk.data.db.dao.KhataDao
 import com.skyplus.billdesk.data.db.dao.MenuDao
 import com.skyplus.billdesk.data.db.dao.OrderDao
 import com.skyplus.billdesk.data.db.dao.SettingsDao
@@ -14,7 +15,11 @@ import com.skyplus.billdesk.data.db.dao.UserDao
 import com.skyplus.billdesk.data.db.entity.AuditLogEntity
 import com.skyplus.billdesk.data.db.entity.BillEntity
 import com.skyplus.billdesk.data.db.entity.BillItemEntity
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.skyplus.billdesk.data.db.entity.CategoryEntity
+import com.skyplus.billdesk.data.db.entity.CreditEntryEntity
+import com.skyplus.billdesk.data.db.entity.CustomerEntity
 import com.skyplus.billdesk.data.db.entity.InventoryItemEntity
 import com.skyplus.billdesk.data.db.entity.MenuItemEntity
 import com.skyplus.billdesk.data.db.entity.OrderEntity
@@ -52,6 +57,8 @@ import net.sqlcipher.database.SupportFactory
     StockMovementEntity::class,
     SettingEntity::class,
     AuditLogEntity::class,
+    CustomerEntity::class,
+    CreditEntryEntity::class,
   ],
   version = AppDatabase.SCHEMA_VERSION,
   exportSchema = true,
@@ -64,9 +71,10 @@ abstract class AppDatabase : RoomDatabase() {
   abstract fun inventoryDao(): InventoryDao
   abstract fun settingsDao(): SettingsDao
   abstract fun auditDao(): AuditDao
+  abstract fun khataDao(): KhataDao
 
   companion object {
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
     const val DATABASE_NAME = "skyplus_billdesk.db"
 
     /**
@@ -79,8 +87,40 @@ abstract class AppDatabase : RoomDatabase() {
       return Room
         .databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
         .openHelperFactory(SupportFactory(passphrase))
+        .addMigrations(MIGRATION_1_2)
         .build()
     }
+
+    /**
+     * Version 1 to 2: the khata tables.
+     *
+     * Two new tables and nothing else, so no existing row is touched. It is written
+     * out rather than left to a destructive fallback because a shop's saved bills
+     * must survive an app update.
+     */
+    val MIGRATION_1_2 =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `customers` (" +
+              "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+              "`name` TEXT NOT NULL, `phone` TEXT NOT NULL, " +
+              "`createdAtEpochMillis` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+          )
+          db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_customers_phone` ON `customers` (`phone`)")
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `credit_entries` (" +
+              "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+              "`customerId` INTEGER NOT NULL, `billId` INTEGER, " +
+              "`type` TEXT NOT NULL, `amountPaise` INTEGER NOT NULL, " +
+              "`atEpochMillis` INTEGER NOT NULL, `byRole` TEXT NOT NULL, `note` TEXT NOT NULL)",
+          )
+          db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_credit_entries_customerId_atEpochMillis` " +
+              "ON `credit_entries` (`customerId`, `atEpochMillis`)",
+          )
+        }
+      }
 
     /** In-memory database for tests. Unencrypted on purpose: SQLCipher needs native libraries. */
     fun inMemory(context: Context): AppDatabase =
