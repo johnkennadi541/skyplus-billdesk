@@ -50,6 +50,7 @@ import com.skyplus.billdesk.model.Money
 fun BillingScreen(
   viewModel: BillingViewModel,
   onSignOut: () -> Unit,
+  onOpenMenu: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.state.collectAsState()
@@ -104,7 +105,8 @@ fun BillingScreen(
         viewModel.addByCode(codeText)
         codeText = ""
       }, enabled = codeText.isNotBlank()) { Text("Add") }
-      OutlinedButton(onClick = { showNewItem = true }) { Text("New item") }
+      OutlinedButton(onClick = { showNewItem = true }) { Text("New") }
+      OutlinedButton(onClick = onOpenMenu) { Text("Menu") }
     }
 
     Spacer(Modifier.height(8.dp))
