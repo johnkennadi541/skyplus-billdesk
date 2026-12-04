@@ -203,3 +203,23 @@ data class CreditEntryEntity(
     val byRole: String,
     val note: String = "",
 )
+
+/**
+ * One change waiting to reach the cloud.
+ *
+ * The shop keeps selling when the internet is down, so a change cannot be sent at
+ * the moment it happens — it is written here first, in the same transaction as the
+ * change itself, and pushed later. Losing this row means losing the fact that
+ * something needs sending, which is why it is written with the bill and not after it.
+ */
+@Entity(tableName = "sync_outbox", indices = [Index(value = ["syncedAtEpochMillis", "enqueuedAtEpochMillis"])])
+data class SyncOutboxEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val entityType: String,
+    val entityId: Long,
+    val operation: String,
+    val enqueuedAtEpochMillis: Long,
+    val attempts: Int = 0,
+    val lastError: String? = null,
+    val syncedAtEpochMillis: Long? = null,
+)

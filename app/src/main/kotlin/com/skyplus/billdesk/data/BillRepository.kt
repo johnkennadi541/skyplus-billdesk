@@ -10,6 +10,7 @@ import com.skyplus.billdesk.data.db.entity.BillEntity
 import com.skyplus.billdesk.data.db.entity.BillItemEntity
 import com.skyplus.billdesk.data.db.entity.PaymentEntity
 import com.skyplus.billdesk.data.db.entity.SettingEntity
+import com.skyplus.billdesk.data.db.entity.SyncOutboxEntity
 import com.skyplus.billdesk.model.OrderType
 import com.skyplus.billdesk.model.PaymentMode
 import com.skyplus.billdesk.model.UserRole
@@ -191,6 +192,19 @@ class BillRepository(private val database: AppDatabase) {
         },
       )
 
+    // Queued in the same transaction as the bill: a bill that exists locally but was
+    // never queued would never reach the cloud, and nothing would say so.
+    database
+      .syncOutboxDao()
+      .enqueue(
+        SyncOutboxEntity(
+          entityType = SYNC_BILL,
+          entityId = billId,
+          operation = SYNC_UPSERT,
+          enqueuedAtEpochMillis = nowMillis,
+        ),
+      )
+
     payments.forEach { split ->
       database
         .billDao()
@@ -221,6 +235,8 @@ class BillRepository(private val database: AppDatabase) {
      * payments table holds the detail; this is only the label the list shows.
      */
     const val MIXED_PAYMENT = "MIXED"
+    const val SYNC_BILL = "BILL"
+    const val SYNC_UPSERT = "UPSERT"
 
     private const val KEY_NEXT_BILL_NUMBER = "next_bill_number"
   }

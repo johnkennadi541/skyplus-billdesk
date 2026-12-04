@@ -7,6 +7,8 @@ import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.dao.KhataRow
 import com.skyplus.billdesk.data.db.entity.CreditEntryEntity
 import com.skyplus.billdesk.data.db.entity.CustomerEntity
+import com.skyplus.billdesk.data.db.entity.SyncOutboxEntity
+import androidx.room.withTransaction
 import com.skyplus.billdesk.model.Money
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,18 +89,32 @@ class KhataViewModel(
       _state.update { it.copy(message = "Amount must be more than zero") }
       return
     }
-    database
-      .khataDao()
-      .insertEntry(
-        CreditEntryEntity(
-          customerId = customerId,
-          type = type.stored,
-          amountPaise = amountPaise,
-          atEpochMillis = nowMillis(),
-          byRole = "CASHIER",
-          note = note.trim(),
-        ),
-      )
+    val stamp = nowMillis()
+    database.withTransaction {
+      val entryId =
+        database
+          .khataDao()
+          .insertEntry(
+            CreditEntryEntity(
+              customerId = customerId,
+              type = type.stored,
+              amountPaise = amountPaise,
+              atEpochMillis = stamp,
+              byRole = "CASHIER",
+              note = note.trim(),
+            ),
+          )
+      database
+        .syncOutboxDao()
+        .enqueue(
+          SyncOutboxEntity(
+            entityType = SYNC_CREDIT_ENTRY,
+            entityId = entryId,
+            operation = SYNC_UPSERT,
+            enqueuedAtEpochMillis = stamp,
+          ),
+        )
+    }
     _state.update { it.copy(message = "${type.label} recorded") }
     reload()
     openCustomerId(customerId)
@@ -120,6 +136,9 @@ class KhataViewModel(
   fun formattedBalance(paise: Long): String = "Rs ${Money.format(paise)}"
 
   companion object {
+    const val SYNC_CREDIT_ENTRY = "CREDIT_ENTRY"
+    const val SYNC_UPSERT = "UPSERT"
+
     fun factory(database: AppDatabase): ViewModelProvider.Factory =
       object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
