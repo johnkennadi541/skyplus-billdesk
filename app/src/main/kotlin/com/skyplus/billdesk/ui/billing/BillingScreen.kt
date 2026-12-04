@@ -66,6 +66,26 @@ fun BillingScreen(
       OutlinedButton(onClick = onSignOut) { Text("Lock") }
     }
 
+    Spacer(Modifier.height(4.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      com.skyplus.billdesk.model.OrderType.entries.forEach { type ->
+        FilterChip(
+          selected = state.orderType == type,
+          onClick = { viewModel.setOrderType(type) },
+          label = { Text(type.label()) },
+        )
+      }
+    }
+    if (state.orderType == com.skyplus.billdesk.model.OrderType.DINE_IN) {
+      OutlinedTextField(
+        value = state.tableNumber,
+        onValueChange = viewModel::setTableNumber,
+        label = { Text("Table") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+
     Spacer(Modifier.height(6.dp))
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -193,6 +213,13 @@ private fun NewItemDialog(
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
 }
+
+private fun com.skyplus.billdesk.model.OrderType.label(): String =
+  when (this) {
+    com.skyplus.billdesk.model.OrderType.DINE_IN -> "Dine in"
+    com.skyplus.billdesk.model.OrderType.TAKEAWAY -> "Takeaway"
+    com.skyplus.billdesk.model.OrderType.DELIVERY -> "Delivery"
+  }
 
 @Composable
 private fun MenuRow(item: MenuItemEntity, onAdd: () -> Unit) {

@@ -36,6 +36,8 @@ import com.skyplus.billdesk.ui.inventory.InventoryScreen
 import com.skyplus.billdesk.ui.khata.KhataScreen
 import com.skyplus.billdesk.ui.khata.KhataViewModel
 import com.skyplus.billdesk.ui.reports.ReportsScreen
+import com.skyplus.billdesk.ui.settings.SettingsScreen
+import com.skyplus.billdesk.ui.settings.SettingsViewModel
 import com.skyplus.billdesk.ui.reports.ReportsViewModel
 import com.skyplus.billdesk.ui.inventory.InventoryViewModel
 import com.skyplus.billdesk.ui.login.LoginRoute
@@ -90,6 +92,9 @@ private fun AppEntry() {
             viewModel(factory = ReportsViewModel.factory(database))
         val khataViewModel: KhataViewModel =
             viewModel(factory = KhataViewModel.factory(database))
+        val settingsViewModel: SettingsViewModel =
+            viewModel(factory = SettingsViewModel.factory(database))
+        var showSettings by remember { mutableStateOf(false) }
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -98,9 +103,12 @@ private fun AppEntry() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SkyPlusWordmark(compact = true)
+                OutlinedButton(onClick = { showSettings = true }) { Text("Shop") }
             }
             Box(modifier = Modifier.weight(1f)) {
-                when (tab) {
+                if (showSettings) {
+                    SettingsScreen(viewModel = settingsViewModel, onClose = { showSettings = false })
+                } else when (tab) {
                     0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
                     1 -> InventoryScreen(viewModel = inventoryViewModel)
                     2 -> BillHistoryScreen(viewModel = historyViewModel)

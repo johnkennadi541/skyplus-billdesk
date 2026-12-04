@@ -44,6 +44,8 @@ data class BillingUiState(
   /** What each payer owes when the bill is split; empty otherwise. */
   val perPayerShares: Map<Int, Long> = emptyMap(),
   val paymentChoice: PaymentChoice = PaymentChoice.CASH,
+  val orderType: OrderType = OrderType.DINE_IN,
+  val tableNumber: String = "",
   /** True when the table is paying separately, one payer per group of items. */
   val splitEnabled: Boolean = false,
   val payerCount: Int = 2,
@@ -224,6 +226,11 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
     recalculate()
   }
 
+  fun setOrderType(type: OrderType) = _state.update { it.copy(orderType = type) }
+
+  fun setTableNumber(number: String) =
+    _state.update { it.copy(tableNumber = number.filter { ch -> ch.isLetterOrDigit() }.take(6)) }
+
   fun setPaymentChoice(choice: PaymentChoice) {
     _state.update { it.copy(paymentChoice = choice, cashPartRupees = if (choice == PaymentChoice.MIXED) it.cashPartRupees else "") }
   }
@@ -284,8 +291,8 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
             }
           repository.saveBillWithPayments(
             lines = current.cart,
-            orderType = OrderType.DINE_IN,
-            tableNumber = null,
+            orderType = current.orderType,
+            tableNumber = current.tableNumber.trim().ifBlank { null },
             discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
             serviceChargePercent = current.serviceChargePercent,
             payments = splits,
