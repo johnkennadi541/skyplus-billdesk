@@ -66,6 +66,26 @@ fun BillingScreen(
       OutlinedButton(onClick = onSignOut) { Text("Lock") }
     }
 
+    Spacer(Modifier.height(4.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      com.skyplus.billdesk.model.OrderType.entries.forEach { type ->
+        FilterChip(
+          selected = state.orderType == type,
+          onClick = { viewModel.setOrderType(type) },
+          label = { Text(type.label()) },
+        )
+      }
+    }
+    if (state.orderType == com.skyplus.billdesk.model.OrderType.DINE_IN) {
+      OutlinedTextField(
+        value = state.tableNumber,
+        onValueChange = viewModel::setTableNumber,
+        label = { Text("Table") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+
     Spacer(Modifier.height(6.dp))
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -131,6 +151,7 @@ fun BillingScreen(
     NewItemDialog(
       categories = state.categories,
       defaultCategoryId = state.selectedCategoryId,
+      defaultTax = state.defaultTaxPercent,
       onDismiss = { showNewItem = false },
       onConfirm = { name, price, tax, categoryId ->
         viewModel.addMenuItem(name, price, tax, categoryId)
@@ -144,12 +165,13 @@ fun BillingScreen(
 private fun NewItemDialog(
   categories: List<com.skyplus.billdesk.data.db.entity.CategoryEntity>,
   defaultCategoryId: Long?,
+  defaultTax: String,
   onDismiss: () -> Unit,
   onConfirm: (String, String, String, Long) -> Unit,
 ) {
   var name by remember { mutableStateOf("") }
   var price by remember { mutableStateOf("") }
-  var tax by remember { mutableStateOf("5") }
+  var tax by remember { mutableStateOf(defaultTax) }
   var categoryId by remember { mutableStateOf(defaultCategoryId ?: categories.firstOrNull()?.id ?: 0L) }
 
   AlertDialog(
@@ -193,6 +215,13 @@ private fun NewItemDialog(
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
 }
+
+private fun com.skyplus.billdesk.model.OrderType.label(): String =
+  when (this) {
+    com.skyplus.billdesk.model.OrderType.DINE_IN -> "Dine in"
+    com.skyplus.billdesk.model.OrderType.TAKEAWAY -> "Takeaway"
+    com.skyplus.billdesk.model.OrderType.DELIVERY -> "Delivery"
+  }
 
 @Composable
 private fun MenuRow(item: MenuItemEntity, onAdd: () -> Unit) {

@@ -11,6 +11,7 @@ import com.skyplus.billdesk.data.MenuRepository
 import com.skyplus.billdesk.data.CartLine
 import com.skyplus.billdesk.data.PaymentSplit
 import com.skyplus.billdesk.data.SplitCalculator
+import com.skyplus.billdesk.ui.settings.SettingsViewModel
 import com.skyplus.billdesk.data.MenuSeeder
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.entity.CategoryEntity
@@ -44,6 +45,10 @@ data class BillingUiState(
   /** What each payer owes when the bill is split; empty otherwise. */
   val perPayerShares: Map<Int, Long> = emptyMap(),
   val paymentChoice: PaymentChoice = PaymentChoice.CASH,
+  val orderType: OrderType = OrderType.DINE_IN,
+  val tableNumber: String = "",
+  /** The shop's default tax rate, from settings, used when a new item is added. */
+  val defaultTaxPercent: String = "5",
   /** True when the table is paying separately, one payer per group of items. */
   val splitEnabled: Boolean = false,
   val payerCount: Int = 2,
@@ -78,6 +83,8 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
   init {
     viewModelScope.launch {
       MenuSeeder.seedIfEmpty(database)
+      val defaultTax = database.settingsDao().get(SettingsViewModel.KEY_DEFAULT_TAX) ?: "5"
+      _state.update { it.copy(defaultTaxPercent = trimTrailingZero(defaultTax)) }
       val categories = database.menuDao().activeCategories()
       val items = database.menuDao().activeMenuItems()
       _state.update {
@@ -224,6 +231,11 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
     recalculate()
   }
 
+  fun setOrderType(type: OrderType) = _state.update { it.copy(orderType = type) }
+
+  fun setTableNumber(number: String) =
+    _state.update { it.copy(tableNumber = number.filter { ch -> ch.isLetterOrDigit() }.take(6)) }
+
   fun setPaymentChoice(choice: PaymentChoice) {
     _state.update { it.copy(paymentChoice = choice, cashPartRupees = if (choice == PaymentChoice.MIXED) it.cashPartRupees else "") }
   }
@@ -284,8 +296,8 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
             }
           repository.saveBillWithPayments(
             lines = current.cart,
-            orderType = OrderType.DINE_IN,
-            tableNumber = null,
+            orderType = current.orderType,
+            tableNumber = current.tableNumber.trim().ifBlank { null },
             discount = if (current.discountPercent > 0) Discount.Percent(current.discountPercent) else Discount.None,
             serviceChargePercent = current.serviceChargePercent,
             payments = splits,
@@ -329,6 +341,10 @@ class BillingViewModel(private val database: AppDatabase) : ViewModel() {
       }
     _state.update { it.copy(totals = totals, perPayerShares = shares) }
   }
+
+  /** "5.0" reads better as "5" in a text field. */
+  private fun trimTrailingZero(value: String): String =
+    value.trim().removeSuffix(".0").ifBlank { "0" }
 
   companion object {
     const val MAX_PAYERS = 4
