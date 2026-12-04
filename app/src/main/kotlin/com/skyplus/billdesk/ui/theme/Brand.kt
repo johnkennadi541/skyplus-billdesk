@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The SKYPLUS mark, drawn from the theme rather than an image.
+ * The SkyPlus mark, drawn from the theme rather than an image.
  *
  * Two lines of text and a teal rule: no bitmap to keep in sync, no asset that goes
  * blurry on a tablet, and the colours follow the light/dark setting like everything
@@ -44,17 +44,17 @@ fun SkyPlusWordmark(modifier: Modifier = Modifier, compact: Boolean = false) {
     ) {}
     Column {
       Text(
-        text = "SKYPLUS",
+        text = "SkyPlus",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 2.sp,
+        letterSpacing = 0.4.sp,
         color = MaterialTheme.colorScheme.primary,
       )
       if (!compact) {
         Text(
-          text = "BILLDESK",
+          text = "Billdesk",
           style = MaterialTheme.typography.labelSmall,
-          letterSpacing = 3.sp,
+          letterSpacing = 1.2.sp,
           color = MaterialTheme.colorScheme.secondary,
         )
       }
