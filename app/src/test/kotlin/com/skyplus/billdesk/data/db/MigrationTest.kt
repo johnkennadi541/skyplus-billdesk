@@ -68,7 +68,10 @@ class MigrationTest {
         val indices = entity.optJSONArray("indices")
         if (indices != null) {
           for (i in 0 until indices.length()) {
-            db.execSQL(indices.getJSONObject(i).getString("createSql"))
+            // Room writes the index statements with the same placeholder.
+            db.execSQL(
+              indices.getJSONObject(i).getString("createSql").replace("\${TABLE_NAME}", tableName),
+            )
           }
         }
       }

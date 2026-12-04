@@ -91,6 +91,7 @@ class KhataTest {
     viewModel.recordNow(b, KhataEntryType.CREDIT, 5_000L)
     viewModel.recordNow(b, KhataEntryType.PAYMENT, 9_000L)
 
-    assertEquals("the advance must not reduce the total owed by others", 35_000L, viewModel.state.value.totalOutstandingPaise)
+    // A owes 30,000; B paid 4,000 more than owed, so B counts as nothing owed.
+    assertEquals("the advance must not reduce the total owed by others", 30_000L, viewModel.state.value.totalOutstandingPaise)
   }
 }
