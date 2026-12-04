@@ -31,6 +31,7 @@ import com.skyplus.billdesk.ui.billing.BillingScreen
 import com.skyplus.billdesk.ui.billing.BillingViewModel
 import com.skyplus.billdesk.ui.history.BillHistoryScreen
 import com.skyplus.billdesk.ui.history.BillHistoryViewModel
+import com.skyplus.billdesk.printing.BluetoothPrinter
 import com.skyplus.billdesk.ui.inventory.InventoryScreen
 import com.skyplus.billdesk.ui.khata.KhataScreen
 import com.skyplus.billdesk.ui.khata.KhataViewModel
@@ -84,7 +85,7 @@ private fun AppEntry() {
         val inventoryViewModel: InventoryViewModel =
             viewModel(factory = InventoryViewModel.factory(database))
         val historyViewModel: BillHistoryViewModel =
-            viewModel(factory = BillHistoryViewModel.factory(database))
+            viewModel(factory = BillHistoryViewModel.factory(database, BluetoothPrinter(context)))
         val reportsViewModel: ReportsViewModel =
             viewModel(factory = ReportsViewModel.factory(database))
         val khataViewModel: KhataViewModel =

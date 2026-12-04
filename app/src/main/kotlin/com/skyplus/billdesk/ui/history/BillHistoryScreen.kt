@@ -19,7 +19,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.skyplus.billdesk.printing.BluetoothPrinter
+import com.skyplus.billdesk.printing.PrinterDevice
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +44,29 @@ import java.util.Locale
 fun BillHistoryScreen(viewModel: BillHistoryViewModel, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsState()
   val timeFormat = SimpleDateFormat("hh:mm a", Locale.getDefault())
+  val context = LocalContext.current
+  val bluetooth = remember { BluetoothPrinter(context) }
+  var devices by remember { mutableStateOf<List<PrinterDevice>>(emptyList()) }
+  var pendingBillId by remember { mutableStateOf<Long?>(null) }
+
+  val permissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        devices = bluetooth.pairedPrinters()
+        viewModel.askToPrint()
+      }
+    }
+
+  fun startPrint(billId: Long) {
+    if (bluetooth.hasPermission()) {
+      devices = bluetooth.pairedPrinters()
+      pendingBillId = billId
+      viewModel.askToPrint()
+    } else {
+      pendingBillId = billId
+      permissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+    }
+  }
 
   Column(modifier = modifier.fillMaxSize().padding(12.dp)) {
     Text("Today", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -115,10 +146,51 @@ fun BillHistoryScreen(viewModel: BillHistoryViewModel, modifier: Modifier = Modi
       },
       confirmButton = { TextButton(onClick = viewModel::closeOpenBill) { Text("Close") } },
       dismissButton = {
-        if (bill.voidedAtEpochMillis == null) {
-          OutlinedButton(onClick = { viewModel.voidBill(bill) }) { Text("Void") }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          OutlinedButton(onClick = { startPrint(bill.id) }) { Text("Print") }
+          if (bill.voidedAtEpochMillis == null) {
+            OutlinedButton(onClick = { viewModel.voidBill(bill) }) { Text("Void") }
+          }
         }
       },
+    )
+  }
+
+  if (state.printerPrompt) {
+    AlertDialog(
+      onDismissRequest = viewModel::dismissPrintPrompt,
+      title = { Text("Choose a printer") },
+      text = {
+        Column {
+          if (devices.isEmpty()) {
+            Text(
+              "No paired printer found. Pair the printer in the phone's Bluetooth settings first.",
+              style = MaterialTheme.typography.bodyMedium,
+            )
+          }
+          devices.forEach { device ->
+            Row(
+              modifier = Modifier.fillMaxWidth().clickable {
+                pendingBillId?.let { billId -> viewModel.print(billId, device.address) }
+              }.padding(vertical = 10.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(device.name, style = MaterialTheme.typography.bodyLarge)
+              Text(device.address, style = MaterialTheme.typography.bodySmall)
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = viewModel::dismissPrintPrompt) { Text("Close") } },
+    )
+  }
+
+  state.message?.let { message ->
+    AlertDialog(
+      onDismissRequest = { },
+      title = { Text("Printer") },
+      text = { Text(message) },
+      confirmButton = { TextButton(onClick = viewModel::closeOpenBill) { Text("OK") } },
     )
   }
 }

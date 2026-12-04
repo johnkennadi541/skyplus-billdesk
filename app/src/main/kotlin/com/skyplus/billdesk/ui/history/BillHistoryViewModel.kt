@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.skyplus.billdesk.data.db.AppDatabase
 import com.skyplus.billdesk.data.db.entity.BillEntity
 import com.skyplus.billdesk.data.db.entity.BillItemEntity
+import com.skyplus.billdesk.printing.BluetoothPrinter
+import com.skyplus.billdesk.printing.PrintOutcome
+import com.skyplus.billdesk.printing.ReceiptFormatter
+import com.skyplus.billdesk.printing.ReceiptService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +21,8 @@ data class BillHistoryUiState(
   val summary: DaySummary = DaySummary(0, 0, 0, 0, 0, 0, 0),
   val openBill: BillEntity? = null,
   val openBillLines: List<BillItemEntity> = emptyList(),
+  val message: String? = null,
+  val printerPrompt: Boolean = false,
 )
 
 /**
@@ -28,8 +34,11 @@ data class BillHistoryUiState(
  */
 class BillHistoryViewModel(
   private val database: AppDatabase,
+  private val printer: BluetoothPrinter? = null,
   private val nowMillis: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
+
+  private val receipts = printer?.let { ReceiptService(database, it) }
 
   private val _state = MutableStateFlow(BillHistoryUiState())
   val state: StateFlow<BillHistoryUiState> = _state.asStateFlow()
@@ -61,6 +70,31 @@ class BillHistoryViewModel(
 
   fun closeOpenBill() = _state.update { it.copy(openBill = null, openBillLines = emptyList()) }
 
+  /** Opens the printer chooser. The screen asks for the Bluetooth permission first. */
+  fun askToPrint() = _state.update { it.copy(printerPrompt = true) }
+
+  fun dismissPrintPrompt() = _state.update { it.copy(printerPrompt = false) }
+
+  fun print(billId: Long, address: String, width: Int = ReceiptFormatter.WIDTH_58MM) {
+    val service = receipts
+    if (service == null) {
+      _state.update { it.copy(message = "Printing is not available on this device") }
+      return
+    }
+    viewModelScope.launch {
+      val outcome = service.printBill(billId, address, width)
+      _state.update {
+        it.copy(
+          printerPrompt = false,
+          message = when (outcome) {
+            PrintOutcome.Printed -> "Sent to the printer"
+            is PrintOutcome.Failed -> outcome.reason
+          },
+        )
+      }
+    }
+  }
+
   fun voidBill(bill: BillEntity, role: String = "ADMIN") {
     viewModelScope.launch {
       database.billDao().voidOnce(bill.id, role = role, at = nowMillis())
@@ -70,11 +104,11 @@ class BillHistoryViewModel(
   }
 
   companion object {
-    fun factory(database: AppDatabase): ViewModelProvider.Factory =
+    fun factory(database: AppDatabase, printer: BluetoothPrinter? = null): ViewModelProvider.Factory =
       object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-          BillHistoryViewModel(database) as T
+          BillHistoryViewModel(database, printer) as T
       }
   }
 }
