@@ -30,6 +30,9 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Test the sync Lambda
+        run: node --test aws/lambda/sync/handler.test.mjs
+
       - name: Run unit tests
         run: ./gradlew test --stacktrace
 
