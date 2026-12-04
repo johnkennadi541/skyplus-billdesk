@@ -35,6 +35,9 @@ import com.skyplus.billdesk.ui.inventory.InventoryScreen
 import com.skyplus.billdesk.ui.inventory.InventoryViewModel
 import com.skyplus.billdesk.ui.login.LoginRoute
 import com.skyplus.billdesk.ui.theme.SkyPlusBillDeskTheme
+import com.skyplus.billdesk.ui.theme.SkyPlusTabBar
+import com.skyplus.billdesk.ui.theme.SkyPlusWordmark
+import com.skyplus.billdesk.ui.theme.TillTab
 
 /**
  * Entry point.
@@ -80,6 +83,13 @@ private fun AppEntry() {
             viewModel(factory = BillHistoryViewModel.factory(database))
 
         Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 10.dp, end = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SkyPlusWordmark(compact = true)
+            }
             Box(modifier = Modifier.weight(1f)) {
                 when (tab) {
                     0 -> BillingScreen(viewModel = billingViewModel, onSignOut = { unlocked = false })
@@ -87,14 +97,11 @@ private fun AppEntry() {
                     else -> BillHistoryScreen(viewModel = historyViewModel)
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                OutlinedButton(onClick = { tab = 0 }, enabled = tab != 0) { Text("Till") }
-                OutlinedButton(onClick = { tab = 1 }, enabled = tab != 1) { Text("Stock") }
-                OutlinedButton(onClick = { tab = 2 }, enabled = tab != 2) { Text("Bills") }
-            }
+            SkyPlusTabBar(
+                tabs = listOf(TillTab("Till"), TillTab("Stock"), TillTab("Bills")),
+                selectedIndex = tab,
+                onSelect = { index -> tab = index },
+            )
         }
         return
     }

@@ -32,11 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.skyplus.billdesk.data.db.entity.InventoryItemEntity
+import com.skyplus.billdesk.ui.theme.SkyPlusPill
+import com.skyplus.billdesk.ui.theme.SkyPlusTheme
 
 /**
  * Stock on hand, and what left the kitchen.
@@ -63,7 +64,7 @@ fun InventoryScreen(viewModel: InventoryViewModel, modifier: Modifier = Modifier
           if (state.lowStockCount == 0) "Everything above the reorder level"
           else "${state.lowStockCount} item(s) need buying",
           style = MaterialTheme.typography.bodySmall,
-          color = if (state.lowStockCount == 0) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFB3261E),
+          color = if (state.lowStockCount == 0) MaterialTheme.colorScheme.onSurfaceVariant else SkyPlusTheme.colors.danger,
         )
       }
       Button(onClick = { showAddItem = true }) { Text("Add item") }
@@ -133,10 +134,14 @@ private fun StockRow(line: StockLine, onClick: () -> Unit) {
           "${line.item.quantityBase} ${line.item.unit}",
           style = MaterialTheme.typography.bodyLarge,
           fontWeight = if (line.isLow) FontWeight.Bold else FontWeight.Normal,
-          color = if (line.isLow) Color(0xFFB3261E) else MaterialTheme.colorScheme.onSurface,
+          color = if (line.isLow) SkyPlusTheme.colors.danger else MaterialTheme.colorScheme.onSurface,
         )
         if (line.isLow) {
-          Text("LOW", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB3261E))
+          SkyPlusPill(
+            text = "LOW",
+            background = SkyPlusTheme.colors.dangerContainer,
+            foreground = SkyPlusTheme.colors.danger,
+          )
         }
       }
     }
