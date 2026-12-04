@@ -117,6 +117,41 @@ interface BillDao {
   @Query("SELECT * FROM bills ORDER BY createdAtEpochMillis DESC")
   fun observeAll(): Flow<List<BillEntity>>
 
+  /**
+   * What sold, from the frozen lines rather than the live menu: a bill keeps the
+   * name and price it was sold at, so a later price change cannot rewrite history.
+   * Voided bills are excluded.
+   */
+  @Query(
+    """
+    SELECT bi.nameSnapshot AS name,
+           SUM(bi.quantity) AS quantity,
+           SUM(bi.unitPricePaise * bi.quantity) AS revenuePaise
+    FROM bill_items bi
+    JOIN bills b ON b.id = bi.billId
+    WHERE b.createdAtEpochMillis BETWEEN :fromMillis AND :toMillis
+      AND b.voidedAtEpochMillis IS NULL
+    GROUP BY bi.nameSnapshot
+    ORDER BY revenuePaise DESC
+    """,
+  )
+  suspend fun itemSalesBetween(fromMillis: Long, toMillis: Long): List<ItemSalesRow>
+
+  /** Bills and takings by the hour of the local day, for staffing decisions. */
+  @Query(
+    """
+    SELECT CAST(strftime('%H', b.createdAtEpochMillis / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour,
+           COUNT(*) AS billCount,
+           SUM(b.grandTotalPaise) AS revenuePaise
+    FROM bills b
+    WHERE b.createdAtEpochMillis BETWEEN :fromMillis AND :toMillis
+      AND b.voidedAtEpochMillis IS NULL
+    GROUP BY hour
+    ORDER BY hour
+    """,
+  )
+  suspend fun hourlySalesBetween(fromMillis: Long, toMillis: Long): List<HourlySalesRow>
+
   @Query("SELECT * FROM bills WHERE createdAtEpochMillis BETWEEN :fromMillis AND :toMillis ORDER BY createdAtEpochMillis DESC")
   suspend fun billsBetween(fromMillis: Long, toMillis: Long): List<BillEntity>
 
